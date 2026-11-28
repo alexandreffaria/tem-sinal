@@ -220,9 +220,9 @@ class LoggerService : Service() {
         }
 
         LoggerState.serviceStarted(sessionId, SystemClock.elapsedRealtime())
-        // On battery with the screen off the CPU sleeps between fixes, so a tick's wait for the
-        // modem's cell info and the loop's timeouts stall and ticks are skipped. Charging keeps the
-        // CPU awake, which is why only unplugged phones lost samples.
+        // The CPU sleeps between fixes when the screen is off, which stalls a tick's wait for the
+        // modem's cell info. On battery with the screen off the system disables this lock for an
+        // app that isn't exempt from battery optimization, which MainActivity asks for.
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CellSignalMapper:logging")
             .apply {

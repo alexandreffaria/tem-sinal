@@ -4,8 +4,11 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
@@ -66,10 +69,30 @@ class MainActivity : ComponentActivity() {
             val startLogging = startLoggingWhenGranted
             startLoggingWhenGranted = false
             permissionMessage = currentDeniedMessage()
-            if (startLogging && permissionMessage == null) {
-                startForegroundService(Intent(this, LoggerService::class.java))
-            }
+            if (startLogging && permissionMessage == null) startServiceOutsideBatteryOptimization()
         }
+
+    /** Starts logging whatever the answer: a phone that still optimizes the app logs less, not nothing. */
+    @SuppressLint("InvalidFragmentVersionForActivityResult")
+    private val batteryOptimizationRequest =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            startForegroundService(Intent(this, LoggerService::class.java))
+        }
+
+    /**
+     * Starts the logger once the app is exempt from battery optimization, asking for the exemption
+     * first when it isn't. Without it, a phone on battery with the screen off disables the
+     * logger's wake lock and location fixes stop arriving.
+     */
+    private fun startServiceOutsideBatteryOptimization() {
+        if (getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) {
+            startForegroundService(Intent(this, LoggerService::class.java))
+        } else {
+            batteryOptimizationRequest.launch(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+            )
+        }
+    }
 
     private fun isGranted(permission: String) =
         ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
@@ -102,10 +125,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startLogging() {
-        val serviceIntent = Intent(this, LoggerService::class.java)
         permissionMessage = currentDeniedMessage()
         if (permissionMessage == null) {
-            startForegroundService(serviceIntent)
+            startServiceOutsideBatteryOptimization()
         } else {
             startLoggingWhenGranted = true
             permissionRequest.launch(requestedPermissions)
