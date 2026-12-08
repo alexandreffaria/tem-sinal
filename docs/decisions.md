@@ -5,6 +5,17 @@ Issue numbers here written before the move to tem-sinal are the archive's,
 
 Settled decisions, newest first. Each links the president card it came from (`decisions/`).
 
+## 2026-12-06: The app takes two Testers Community suggestions
+
+The closed test's Testers Community report found no crashes or bugs. From its suggestions the
+app takes two. One is an "Avaliar no Google Play" row in the links card that opens the Play
+listing (#258). It shows no review pop-up and uses no Play Core library, so GitHub APK installs
+work the same. The other is a dark Neblina theme that follows the phone's dark mode (#259).
+The first-run walkthrough isn't taken, since the screen already warns before the first
+recording. The longer store description is Play Console text.
+
+Decided by the owner in chat on 2026-12-06, withdrawing card `202612061nn2`.
+
 ## 2026-11-25: The application id is `br.com.comsinal`
 
 The app's application id is `br.com.comsinal`, matching the domain `comsinal.com.br`, and the app
