@@ -51,6 +51,9 @@ import kotlinx.coroutines.delay
 /** The public map of the aggregated samples. */
 const val MAP_URL = "https://comsinal.com.br/"
 
+/** The app's Google Play listing, where people rate it. */
+const val PLAY_URL = "https://play.google.com/store/apps/details?id=br.com.comsinal"
+
 /**
  * The main screen over the [Hills] and [Birds]: the wordmark and, while recording, how long it
  * has run; [permissionMessage] while a permission is denied; the [LoggerButton] and the hint
@@ -177,10 +180,21 @@ private fun TopRow(loggerState: LoggerUiState) {
     }
 }
 
-/** The card of links: the map (in the browser) and the recordings, then two small links. */
+/**
+ * The card of links: the map (in the browser), the recordings and the Play listing, then two
+ * small links.
+ */
 @Composable
 private fun Links(onShowSharing: () -> Unit, onShowDataSent: () -> Unit, onShowRecordings: () -> Unit) {
     val uriHandler = LocalUriHandler.current
+    // openUri throws IllegalArgumentException when no app on the phone can open the address;
+    // the tap then does nothing.
+    fun open(uri: String) {
+        try {
+            uriHandler.openUri(uri)
+        } catch (_: IllegalArgumentException) {
+        }
+    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -188,16 +202,11 @@ private fun Links(onShowSharing: () -> Unit, onShowDataSent: () -> Unit, onShowR
             .background(CardWhite)
             .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 4.dp)
     ) {
-        LinkRow(stringResource(R.string.see_map)) {
-            // Throws IllegalArgumentException when no app on the phone can open a web page;
-            // the tap then does nothing.
-            try {
-                uriHandler.openUri(MAP_URL)
-            } catch (_: IllegalArgumentException) {
-            }
-        }
+        LinkRow(stringResource(R.string.see_map)) { open(MAP_URL) }
         HorizontalDivider(color = Divider)
         LinkRow(stringResource(R.string.my_recordings), onShowRecordings)
+        HorizontalDivider(color = Divider)
+        LinkRow(stringResource(R.string.rate_on_play)) { open(PLAY_URL) }
         HorizontalDivider(color = Divider)
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             SmallLink(stringResource(R.string.what_is_shared), onShowSharing)

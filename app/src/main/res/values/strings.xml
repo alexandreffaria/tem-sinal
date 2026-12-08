@@ -52,6 +52,7 @@
     <string name="data_sent_none">No sample has been recorded on this phone yet. Press %1$s, and the next sample will show here.</string>
 
     <string name="my_recordings">My recordings</string>
+    <string name="rate_on_play">Rate on Google Play</string>
     <string name="no_recordings">Nothing sent from this phone.</string>
     <string name="checking_recordings">Checking the server for older recordings…</string>
     <string name="list_failed">Couldn\'t check the server for older recordings. Try again when you\'re online.</string>
