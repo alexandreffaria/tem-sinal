@@ -18,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,16 +39,16 @@ fun LoggerButton(isLogging: Boolean, onToggle: () -> Unit, pendingPoints: Int) {
         Box(
             modifier = Modifier
                 .size(188.dp)
-                .shadow(18.dp, CircleShape, ambientColor = Teal, spotColor = Teal)
+                .shadow(18.dp, CircleShape, ambientColor = Neblina.teal, spotColor = Neblina.teal)
                 .clip(CircleShape)
-                .background(Color.White)
-                .border(6.dp, Teal, CircleShape)
+                .background(Neblina.face)
+                .border(6.dp, Neblina.teal, CircleShape)
                 .clickable(role = Role.Button, onClick = onToggle),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 stringResource(if (isLogging) R.string.stop else R.string.log),
-                color = Teal,
+                color = Neblina.teal,
                 fontFamily = SpaceGrotesk,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 26.sp
@@ -61,7 +60,7 @@ fun LoggerButton(isLogging: Boolean, onToggle: () -> Unit, pendingPoints: Int) {
             } else {
                 pluralStringResource(R.plurals.pending_points, pendingPoints, pendingPoints)
             },
-            color = InkSoft,
+            color = Neblina.inkSoft,
             fontSize = 14.sp,
             textAlign = TextAlign.Center
         )
@@ -75,10 +74,10 @@ fun Note(text: UiText, onDismiss: (() -> Unit)? = null) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(CardWhite)
+            .background(Neblina.card)
             .padding(start = 16.dp, top = 14.dp, end = 8.dp, bottom = if (onDismiss == null) 14.dp else 0.dp)
     ) {
-        Text(text.resolve(), color = Ink, fontSize = 14.sp, modifier = Modifier.padding(end = 8.dp))
+        Text(text.resolve(), color = Neblina.ink, fontSize = 14.sp, modifier = Modifier.padding(end = 8.dp))
         if (onDismiss != null) {
             TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
                 Text(stringResource(R.string.dismiss))

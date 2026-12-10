@@ -134,7 +134,7 @@ private fun TopRow(loggerState: LoggerUiState) {
     ) {
         Text(
             stringResource(R.string.app_name).lowercase(),
-            color = Ink,
+            color = Neblina.ink,
             fontFamily = SpaceGrotesk,
             fontWeight = FontWeight.SemiBold,
             fontSize = 24.sp,
@@ -161,17 +161,17 @@ private fun TopRow(loggerState: LoggerUiState) {
             Row(
                 Modifier
                     .clip(RoundedCornerShape(99.dp))
-                    .background(PillWhite)
+                    .background(Neblina.pill)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Grey while the last tick logged nothing, as without a fix.
-                val dot = if (loggerState.pingResult == PingResult.BAD) InkMuted else Teal
+                val dot = if (loggerState.pingResult == PingResult.BAD) Neblina.inkMuted else Neblina.teal
                 Box(Modifier.size(7.dp).alpha(pulse).background(dot, CircleShape))
                 Text(
                     UiText(R.string.recording_elapsed, listOf(elapsedText(now - startedAtMs))).resolve(),
-                    color = Teal,
+                    color = Neblina.teal,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium
                 )
@@ -199,15 +199,15 @@ private fun Links(onShowSharing: () -> Unit, onShowDataSent: () -> Unit, onShowR
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(CardWhite)
+            .background(Neblina.card)
             .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 4.dp)
     ) {
         LinkRow(stringResource(R.string.see_map)) { open(MAP_URL) }
-        HorizontalDivider(color = Divider)
+        HorizontalDivider(color = Neblina.divider)
         LinkRow(stringResource(R.string.my_recordings), onShowRecordings)
-        HorizontalDivider(color = Divider)
+        HorizontalDivider(color = Neblina.divider)
         LinkRow(stringResource(R.string.rate_on_play)) { open(PLAY_URL) }
-        HorizontalDivider(color = Divider)
+        HorizontalDivider(color = Neblina.divider)
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             SmallLink(stringResource(R.string.what_is_shared), onShowSharing)
             SmallLink(stringResource(R.string.see_data_sent), onShowDataSent)
@@ -225,8 +225,8 @@ private fun LinkRow(text: String, onClick: () -> Unit) {
             .padding(vertical = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(text, color = Teal, fontSize = 15.sp)
-        Text("→", color = Teal, fontSize = 15.sp)
+        Text(text, color = Neblina.teal, fontSize = 15.sp)
+        Text("→", color = Neblina.teal, fontSize = 15.sp)
     }
 }
 
@@ -238,7 +238,7 @@ private fun SmallLink(text: String, onClick: () -> Unit) {
             .widthIn(min = 48.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 14.dp),
-        color = InkSoft,
+        color = Neblina.inkSoft,
         fontSize = 13.sp,
         textDecoration = TextDecoration.Underline
     )

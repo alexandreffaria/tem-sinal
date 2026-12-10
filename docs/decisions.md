@@ -58,9 +58,10 @@ through), a small "GPS ±<m> m · <dBm> dBm" line instead of the coordinates, an
 the bottom. Space Grotesk SemiBold for the wordmark, the button and the card values; Inter for
 the rest, both bundled under the SIL Open Font License (`docs/fonts/`). Every 20 to 30 s a small
 flock of birds crosses the upper half, never while the app is in the background or the system's
-animations are off. The dialogs take the same colors, fonts and corners from the theme, which is
-light also in system dark mode. The owner chose this in chat on 2026-11-23, withdrawing card
-`20261123fuo8`. Issue alexandreffaria/tem-sinal#231.
+animations are off. The dialogs take the same colors, fonts and corners from the theme. The owner
+chose this in chat on 2026-11-23, withdrawing card `20261123fuo8`. Issue
+alexandreffaria/tem-sinal#231. The theme was light also in system dark mode until 2026-12-06,
+when the owner took a dark Neblina theme that follows the phone (see that entry, #259).
 
 ## 2026-11-23: Issue 5's phone checks run on emulators, and the owner checks the radio outdoors
 
