@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -28,10 +29,10 @@ private const val SCENE_WIDTH = 390f
 private const val SCENE_HEIGHT = 844f
 
 /** Each hill band's top edge: a start point, then cubic segments of three points each. */
-private val hills = listOf(
-    HillFar to floatArrayOf(0f, 360f, 70f, 330f, 120f, 345f, 180f, 320f, 250f, 292f, 320f, 330f, 390f, 310f),
-    HillMiddle to floatArrayOf(0f, 430f, 90f, 400f, 150f, 420f, 220f, 395f, 290f, 372f, 340f, 400f, 390f, 388f),
-    HillNear to floatArrayOf(0f, 520f, 80f, 495f, 160f, 515f, 230f, 490f, 300f, 468f, 350f, 492f, 390f, 482f),
+private val hillEdges = listOf(
+    floatArrayOf(0f, 360f, 70f, 330f, 120f, 345f, 180f, 320f, 250f, 292f, 320f, 330f, 390f, 310f),
+    floatArrayOf(0f, 430f, 90f, 400f, 150f, 420f, 220f, 395f, 290f, 372f, 340f, 400f, 390f, 388f),
+    floatArrayOf(0f, 520f, 80f, 495f, 160f, 515f, 230f, 490f, 300f, 468f, 350f, 492f, 390f, 482f),
 )
 
 /** Each pine's left foot, width and height. */
@@ -41,11 +42,13 @@ private val pines = listOf(
     floatArrayOf(330f, 488f, 14f, 24f),
 )
 
-/** The hill bands and pines over [Mist], filling the canvas behind the content. */
+/** The hill bands and pines over the mist, filling the canvas behind the content. */
 @Composable
 fun Hills(modifier: Modifier = Modifier) {
+    val palette = Neblina
+    val hills = listOf(palette.hillFar, palette.hillMiddle, palette.hillNear).zip(hillEdges)
     Canvas(modifier) {
-        drawRect(Mist)
+        drawRect(palette.mist)
         val sx = size.width / SCENE_WIDTH
         val sy = size.height / SCENE_HEIGHT
         for ((color, edge) in hills) {
@@ -70,7 +73,7 @@ fun Hills(modifier: Modifier = Modifier) {
                 lineTo((x + w) * sx, y * sy)
                 close()
             }
-            drawPath(path, Pine)
+            drawPath(path, palette.pine)
         }
     }
 }
@@ -139,6 +142,7 @@ fun Birds(modifier: Modifier = Modifier) {
             }
         }
     }
+    val ink = Neblina.birdInk
     Canvas(modifier) {
         val flying = flock ?: return@Canvas
         val progress = flownMs.toFloat() / FLIGHT_MS
@@ -147,7 +151,7 @@ fun Birds(modifier: Modifier = Modifier) {
             x = -flockWidth + progress * (size.width + 2 * flockWidth),
             y = flying.top * size.height - progress * 50f * density,
         )
-        for (i in 0 until flying.birds) drawBird(origin, flockShape[i], wingScale(flownMs + flapDelayMs[i]))
+        for (i in 0 until flying.birds) drawBird(origin, flockShape[i], wingScale(flownMs + flapDelayMs[i]), ink)
     }
 }
 
@@ -159,8 +163,8 @@ private fun wingScale(ms: Long): Float {
     return 1f - 0.65f * eased
 }
 
-/** One "v" of two curves, its height scaled by [scale] about its middle. */
-private fun DrawScope.drawBird(origin: Offset, shape: FloatArray, scale: Float) {
+/** One "v" of two curves in [color], its height scaled by [scale] about its middle. */
+private fun DrawScope.drawBird(origin: Offset, shape: FloatArray, scale: Float, color: Color) {
     val (x, y, span, lift) = shape
     val middle = y - lift / 2
     fun px(dpX: Float) = origin.x + dpX * density
@@ -171,5 +175,5 @@ private fun DrawScope.drawBird(origin: Offset, shape: FloatArray, scale: Float) 
         quadraticTo(px(x + q), py(y - lift), px(x + 2 * q), py(y))
         quadraticTo(px(x + 3 * q), py(y - lift), px(x + 4 * q), py(y))
     }
-    drawPath(path, BirdInk, style = Stroke(width = 1.4f * density, cap = StrokeCap.Round))
+    drawPath(path, color, style = Stroke(width = 1.4f * density, cap = StrokeCap.Round))
 }

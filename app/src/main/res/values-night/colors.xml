@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DarkPalette's mist in Color.kt, shown before the first frame is drawn. -->
+    <color name="mist">#FF121A1B</color>
+</resources>

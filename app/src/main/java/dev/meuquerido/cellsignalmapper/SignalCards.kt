@@ -50,7 +50,7 @@ fun SignalCards(sims: List<SimCard>?, gps: UiText?, signalStrength: UiText?) {
             Text(
                 line,
                 modifier = Modifier.fillMaxWidth(),
-                color = InkSoft,
+                color = Neblina.inkSoft,
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center
             )
@@ -63,21 +63,21 @@ private fun SimCardView(card: SimCard, modifier: Modifier) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(CardWhite)
+            .background(Neblina.card)
             .padding(14.dp)
     ) {
-        Text(card.label.resolve().uppercase(), color = InkMuted, fontSize = 11.sp, letterSpacing = 1.sp)
+        Text(card.label.resolve().uppercase(), color = Neblina.inkMuted, fontSize = 11.sp, letterSpacing = 1.sp)
         Text(
             card.value,
             modifier = Modifier.padding(top = 6.dp),
-            color = if (card.emergency) Sos else Ink,
+            color = if (card.emergency) Neblina.sos else Neblina.ink,
             fontFamily = SpaceGrotesk,
             fontWeight = FontWeight.SemiBold,
             fontSize = 22.sp
         )
         Spacer(Modifier.height(6.dp))
         card.bars?.let { SignalBars(it) }
-        card.detail?.let { Text(it.resolve(), color = InkMuted, fontSize = 12.sp) }
+        card.detail?.let { Text(it.resolve(), color = Neblina.inkMuted, fontSize = 12.sp) }
     }
 }
 
@@ -98,7 +98,7 @@ private fun SignalBars(bars: Int) {
                     .width(5.dp)
                     .height(height)
                     .clip(RoundedCornerShape(1.dp))
-                    .background(if (i < bars) Teal else BarOff)
+                    .background(if (i < bars) Neblina.teal else Neblina.barOff)
             )
         }
     }
