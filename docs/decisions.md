@@ -5,6 +5,13 @@ Issue numbers here written before the move to tem-sinal are the archive's,
 
 Settled decisions, newest first. Each links the president card it came from (`decisions/`).
 
+## 2026-12-11: Production is in Brazil only
+
+The first production release (1.0.1073) targets Brazil only. The app and the map are about Brazil,
+and keeping it there keeps the samples under the LGPD alone. Adding countries later is easy;
+removing them leaves installs behind. Play applies the same targeting to the unused open-testing
+track; the closed test keeps its own 178 countries. Decided by the owner in chat on 2026-12-11.
+
 ## 2026-12-06: The app takes two Testers Community suggestions
 
 The closed test's Testers Community report found no crashes or bugs. From its suggestions the
