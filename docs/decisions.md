@@ -26,9 +26,12 @@ at most 3,000 tiles and 50 MB, made with at most 4 parallel requests, with a uni
 identifying the app; larger areas are several downloads, each started by the user. The page
 refuses a view whose base-map files pass 3,000 (it asks to zoom in), stops and deletes an area
 that passes 50 MB in all, and fetches 4 files at a time. A page can't set its User-Agent; its
-requests carry the site's address as their Origin and Referer instead.
+requests carry the site's address as their Origin and Referer instead. The owner chose to keep
+saving on as it is without asking OpenFreeMap about the User-Agent, since the page keeps every
+limit it can set.
 
-Issue #288. Card: `20261213of3m` (choice: web-offline).
+Issues #288 and #320. Cards: `20261213of3m` (choice: web-offline) and `20261213ua5k` (choice:
+as-is).
 
 ## 2026-12-13: The map names carriers worldwide from Wikipedia's MCC/MNC tables
 
