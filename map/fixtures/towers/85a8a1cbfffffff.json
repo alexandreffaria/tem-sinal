@@ -1,1 +1,1 @@
-[{"lat":-22.90424,"lng":-44.10256,"source":"Anatel","operators":[{"name":"TIM","generations":["2G","4G"],"bands":[900,1800]}]}]
+[{"lat":-22.90424,"lng":-44.10256,"source":"Anatel","operators":[{"name":"Brisanet","generations":["4G"],"bands":[2600]},{"name":"TIM","generations":["2G","4G"],"bands":[900,1800]}]}]

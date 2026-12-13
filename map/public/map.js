@@ -6,7 +6,7 @@ import { coarseShade, shade } from "./label.js";
 import { VERDICTS, carrierLines, carrierNamer, measuredWhen } from "./describe.js";
 import { OVERVIEW_RESOLUTIONS, TILE_RESOLUTION, TILE_ZOOM, overviewResolution, tilesInView } from "./tiles.js";
 import { tileLoader } from "./loader.js";
-import { siteKey, towerFeatures, towerLines } from "./towers.js";
+import { carrierChoices, siteKey, towerFeatures, towerLines } from "./towers.js";
 import { nearest, nearestLines } from "./nearest.js";
 import { GLYPH_RANGES, MAX_FILES, TILE_BYTES, saveArea, savedAreas, tileCount, tileRanges, tileUrls } from "./offline.js";
 
@@ -91,15 +91,16 @@ function setStatus(text) {
 function updateCarriers() {
   const seen = new Set();
   for (const cell of [...cells.values(), ...overview.cells.values()]) for (const plmn of Object.keys(cell.carriers)) seen.add(plmn);
-  if (seen.size === 0) return;
+  const choices = carrierChoices(seen, towers.cells.values(), carrierName);
+  if (choices.length === 0) return;
   const current = select.disabled ? null : select.value;
-  // Named in PLMN order, so carriers not in carriers.json are numbered in that order.
-  const names = new Map([...seen].sort().map((plmn) => [plmn, carrierName(plmn)]));
-  const plmns = [...names.keys()].sort((a, b) => names.get(a).localeCompare(names.get(b)));
-  select.replaceChildren(...plmns.map((plmn) => new Option(names.get(plmn), plmn)));
-  select.value = plmns.includes(current) ? current : plmns[0];
+  select.replaceChildren(...choices.map(([value, name]) => new Option(name, value)));
+  select.value = choices.some(([value]) => value === current) ? current : choices[0][0];
   select.disabled = false;
 }
+
+/** The chosen carrier's name, as the towers name it. */
+const chosenName = () => select.selectedOptions[0].text;
 
 function features(map, plmn) {
   const shadeOf = coarse(map) === null ? shade : coarseShade;
@@ -126,7 +127,7 @@ function render(map) {
 function renderTowers(map) {
   const view = showTowers.checked && !select.disabled ? tilesShown(map) : [];
   const sites = view.flatMap((tile) => towers.tiles.get(tile) ?? []);
-  map.getSource("towers").setData(towerFeatures(sites, carrierName(select.value)));
+  map.getSource("towers").setData(towerFeatures(sites, chosenName()));
 }
 
 /** Says why nothing shows, when nothing does. */
@@ -161,7 +162,12 @@ async function load(map) {
   const resolution = coarse(map);
   const view = tilesShown(map);
   // Towers load on their own: a tower file that fails leaves the measurements' status alone.
-  if (showTowers.checked) towers.load(view).then(() => renderTowers(map));
+  if (showTowers.checked) {
+    towers.load(view).then(() => {
+      updateCarriers();
+      render(map);
+    });
+  }
   const loaded = Promise.all([loadTiles(view), overview.load(resolution === null ? [] : [resolution])]);
   if (view.some((tile) => fetching.has(tile)) || overview.fetching.has(resolution)) setStatus("Carregando… · Loading…");
   // Each load asks both loaders, so either one's latest load is this page's latest.
@@ -326,7 +332,7 @@ async function listSaved() {
 /** The operators at [site], the chosen carrier first, and where the site comes from. */
 function towerPopup(site) {
   const root = document.createElement("div");
-  for (const line of towerLines(site, carrierName(select.value))) {
+  for (const line of towerLines(site, chosenName())) {
     const row = document.createElement("p");
     const name = document.createElement("strong");
     name.textContent = line.name;

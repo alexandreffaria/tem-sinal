@@ -15,6 +15,23 @@ export function towerFeatures(sites, carrier) {
   return { type: "FeatureCollection", features: out };
 }
 
+/**
+ * The carrier menu's choices, as [value, name] pairs by name: each measured PLMN in [plmns], named
+ * by [carrierName] in PLMN order, then each operator of [sites] that no measured carrier is named
+ * as, with its name as the value, so a carrier with towers and no measured cells can be chosen.
+ */
+export function carrierChoices(plmns, sites, carrierName) {
+  const choices = new Map([...plmns].sort().map((plmn) => [plmn, carrierName(plmn)]));
+  const named = new Set(choices.values());
+  for (const site of sites) {
+    for (const { name } of site.operators) {
+      if (!named.has(name)) choices.set(name, name);
+      named.add(name);
+    }
+  }
+  return [...choices].sort(([, a], [, b]) => a.localeCompare(b));
+}
+
 /** The key a site is found by from its marker. */
 export const siteKey = (site) => `${site.lat},${site.lng}`;
 
