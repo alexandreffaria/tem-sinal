@@ -9,9 +9,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 /** Starts Chrome and returns a page to drive; close() ends Chrome and deletes its profile. */
 export async function launch() {
   const profile = await mkdtemp(join(tmpdir(), "store-chrome-"));
+  // Glyphs snap to whole pixels: with subpixel positioning a text's antialiasing varies between
+  // runs that lay it out the same, so the same page would not always give the same PNG.
   const chrome = spawn(process.env.CHROME ?? "google-chrome-stable", [
     "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`,
     "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--font-render-hinting=none",
+    "--disable-font-subpixel-positioning",
     "about:blank",
   ], { stdio: "ignore" });
   let port;
@@ -87,7 +90,8 @@ export async function launch() {
       socket.close();
       chrome.kill();
       await new Promise((resolve) => chrome.once("exit", resolve));
-      await rm(profile, { recursive: true, force: true });
+      // Chrome's helpers can still be writing into the profile just after it exits.
+      await rm(profile, { recursive: true, force: true, maxRetries: 5 });
     },
   };
   return page;

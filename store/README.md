@@ -65,3 +65,10 @@ Run `scripts/store-assets.sh` from the repository root. It needs what `scripts/c
 Google Chrome (`CHROME` names another Chromium binary) and the internet, for the background map
 and the Inter font. It overwrites the PNGs in `store/` and `store/en-US/`; look at each before
 committing.
+
+Two runs in a row write the same bytes. Everything the images draw is fixed: the made-up state and
+cells, the phone's size and scale, the São Paulo time zone, and Chrome's glyphs, which snap to
+whole pixels (`--disable-font-subpixel-positioning` in `store/chrome.mjs`), since with subpixel
+positioning the same text antialiases differently from run to run. The one input that changes is
+the background map: OpenFreeMap publishes new tiles about weekly, which moves pixels in `phone-2`
+to `phone-4` of both listings. A change that doesn't touch those scenes leaves them as committed.
