@@ -35,20 +35,24 @@ async function kept(caches, url) {
 
 /**
  * The answer to [request] (a GET): the network's, and when the network fails, the newest kept
- * copy. A file of [shell] (absolute URLs) is kept again each time the network answers it.
+ * copy. A file of [shell] (absolute URLs) is kept again each time the network answers it; when
+ * keeping it fails (a full quota, say), the older copy stays and the network's answer is returned.
  */
 export async function respond(request, shell, caches, fetch) {
   const url = new URL(request.url);
   url.hash = "";
+  let response;
   try {
-    const response = await fetch(request);
-    if (response.ok && shell.has(url.href)) await (await caches.open(SHELL_CACHE)).put(url.href, response.clone());
-    return response;
+    response = await fetch(request);
   } catch (error) {
-    const response = await kept(caches, url.href);
-    if (response) return response;
+    const copy = await kept(caches, url.href);
+    if (copy) return copy;
     throw error;
   }
+  if (response.ok && shell.has(url.href)) {
+    await caches.open(SHELL_CACHE).then((cache) => cache.put(url.href, response.clone())).catch(() => {});
+  }
+  return response;
 }
 
 /**
