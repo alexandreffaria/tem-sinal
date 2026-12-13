@@ -286,11 +286,17 @@ function baseMapFiles(map) {
 /** Whether an area is being saved. */
 let saving = false;
 
+/** The number of base map tiles in the view. */
+const viewMapTiles = (map) => tileCount(tileRanges(viewBounds(map), map.getZoom()));
+
+/** Whether the view needs more base map files than an area may hold. */
+const tooLarge = (map) => viewMapTiles(map) + baseMapFiles(map).length > MAX_FILES;
+
 /** Says what saving the view would take, or that it is too large to save. */
 function updateSave(map) {
   if (saving) return;
-  const tiles = tileCount(tileRanges(viewBounds(map), map.getZoom()));
-  saveButton.disabled = tiles + baseMapFiles(map).length > MAX_FILES;
+  const tiles = viewMapTiles(map);
+  saveButton.disabled = tooLarge(map);
   saveResult.textContent = saveButton.disabled
     ? "Aproxime o mapa para salvar a área. · Zoom in to save the area."
     : `Esta área: cerca de ${megabytes(tiles * TILE_BYTES)}. · This area: about ${megabytes(tiles * TILE_BYTES)}.`;
@@ -324,8 +330,10 @@ async function save(map) {
       ? "Área grande demais: aproxime o mapa. · Too large an area: zoom in."
       : "Não foi possível salvar a área. Tente de novo. · Couldn't save the area. Try again.";
   } finally {
+    // The save's message stays until the next move; the button follows the view, so a view too
+    // large to save can't be saved again.
     saving = false;
-    saveButton.disabled = false;
+    saveButton.disabled = tooLarge(map);
     listSaved();
   }
 }
