@@ -54,20 +54,24 @@ jobs:
       # The towers, one file per map tile: in Brazil, Anatel's licensed mobile base stations (open
       # data); outside it, OpenCelliD's cells. Without OpenCelliD's file the tower files hold
       # Anatel's sites only. The networks, the towers' and the map's carriers, are named from
-      # Wikipedia's MCC/MNC tables, written to carriers.json; with no Brazilian network named, the
-      # step fails and the published page stays as it was.
+      # Wikipedia's MCC/MNC tables, written to carriers.json; with no Brazilian network named,
+      # towers.js fails.
+      # When Anatel's download or towers.js fails, a scheduled run fails without deploying, so the
+      # weekly rebuild never replaces a good tower layer with none. A push or a manual run warns and
+      # deploys the page without towers/ and with an empty carriers.json (every carrier shows as
+      # "Outra operadora"), so a fix to the page ships while Anatel is down. Pages replaces the
+      # whole site on each deploy, so the published tower files can't be kept.
       - name: Build the tower files and the carrier names
         working-directory: map
         # bash -o pipefail, so a failed unzip fails the step.
         shell: bash
         env:
           OPENCELLID_TOKEN: ${{ secrets.OPENCELLID_TOKEN }}
+          EVENT: ${{ github.event_name }}
           CACHE_HIT: ${{ steps.cells.outputs.cache-hit }}
           NODE_OPTIONS: --max-old-space-size=8192
         run: |
           npm ci
-          curl -fsSL --retry 3 -o estacoes_smp.zip \
-            https://www.anatel.gov.br/dadosabertos/paineis_de_dados/outorga_e_licenciamento/estacoes_smp.zip
           if [ "$CACHE_HIT" != true ] && [ -n "$OPENCELLID_TOKEN" ]; then
             # An error comes back as a small non-gzip body, which gzip -t refuses.
             if curl -fsSL --retry 3 -o cells.download \
@@ -87,16 +91,35 @@ jobs:
           done > networks.wiki
           cells=()
           if [ -f cell_towers.csv.gz ]; then cells=(cell_towers.csv.gz); fi
-          # A heap out of memory while reading OpenCelliD's file kills node, which towers.js can't
-          # catch; the build then runs again with Anatel's sites only.
-          if ! unzip -p estacoes_smp.zip | node towers.js public/towers public/carriers.json networks.wiki "${cells[@]}"; then
-            if [ ${#cells[@]} -eq 0 ]; then exit 1; fi
-            echo "::warning::The build with OpenCelliD's cells failed; the tower files hold Anatel's sites only"
+          # The subshell stops at its first failure; its status says whether the tower files were built.
+          set +e
+          (
+            set -e
+            curl -fsSL --retry 3 -o estacoes_smp.zip \
+              https://www.anatel.gov.br/dadosabertos/paineis_de_dados/outorga_e_licenciamento/estacoes_smp.zip
+            # A heap out of memory while reading OpenCelliD's file kills node, which towers.js can't
+            # catch; the build then runs again with Anatel's sites only.
+            if ! unzip -p estacoes_smp.zip | node towers.js public/towers public/carriers.json networks.wiki "${cells[@]}"; then
+              if [ ${#cells[@]} -eq 0 ]; then exit 1; fi
+              echo "::warning::The build with OpenCelliD's cells failed; the tower files hold Anatel's sites only"
+              rm -rf public/towers
+              unzip -p estacoes_smp.zip | node towers.js public/towers public/carriers.json networks.wiki
+            fi
+          )
+          built=$?
+          set -e
+          rm -f estacoes_smp.zip networks.wiki
+          if [ "$built" -ne 0 ]; then
+            if [ "$EVENT" = schedule ]; then
+              echo "::error::Anatel's download or the tower build failed; the published page stays as it was"
+              exit 1
+            fi
+            echo "::warning::Anatel's download or the tower build failed; the page is deployed without towers or carrier names"
             rm -rf public/towers
-            unzip -p estacoes_smp.zip | node towers.js public/towers public/carriers.json networks.wiki
+            echo '{}' > public/carriers.json
+          else
+            du -sh public/towers
           fi
-          du -sh public/towers
-          rm estacoes_smp.zip networks.wiki
 
       # Only the page, the tower files and the carrier names are published, not the local server, the fixtures or the tests.
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
