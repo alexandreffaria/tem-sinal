@@ -1,11 +1,12 @@
 // The public map: from TILE_ZOOM on, fetches the published tiles in view and colours each cell by
-// the chosen carrier's label, cells with signal by how strong it is; below it, shows the overview
-// at the resolution that fits the zoom.
+// the chosen carrier's label, cells with signal by how strong it is, and marks that carrier's
+// licensed towers; below it, shows the overview at the resolution that fits the zoom.
 // maplibregl and h3 are the globals of the scripts index.html loads.
 import { coarseShade, shade } from "./label.js";
 import { VERDICTS, carrierLines, carrierName, measuredWhen } from "./describe.js";
 import { TILE_ZOOM, overviewResolution, tilesInView } from "./tiles.js";
 import { tileLoader } from "./loader.js";
+import { siteKey, towerFeatures, towerLines } from "./towers.js";
 
 const BUCKET = "cellsignalmapper-a9da1.firebasestorage.app";
 /** Served by `node serve.js` with the fixtures when the page runs on this machine. */
@@ -19,6 +20,7 @@ const colour = (name) => css.getPropertyValue(`--${name}`).trim();
 const select = document.getElementById("carrier");
 const zoomedOut = document.getElementById("zoomed-out");
 const status = document.getElementById("status");
+const showTowers = document.getElementById("towers");
 
 /** The published file at [path]; one not published (404) is an empty array. */
 async function fetchPublic(path) {
@@ -31,6 +33,14 @@ async function fetchPublic(path) {
 const { tiles, cells, fetching, load: loadTiles } = tileLoader((tile) => fetchPublic(`tiles/${tile}.json`));
 /** The overview, by resolution as its "tiles". */
 const overview = tileLoader((resolution) => fetchPublic(`overview/${resolution}.json`));
+
+/** Anatel's sites, published next to the page by the Pages workflow; a tile with none is a 404. */
+const towers = tileLoader(async (tile) => {
+  const response = await fetch(`towers/${tile}.json`);
+  if (response.status === 404) return [];
+  if (!response.ok) throw new Error(`towers/${tile}: HTTP ${response.status}`);
+  return response.json();
+}, siteKey);
 
 /** The tiles that cover the map's current view. */
 function viewTiles(map) {
@@ -82,6 +92,14 @@ function features(map, plmn) {
 function render(map) {
   map.getSource("cells").setData(features(map, select.value));
   zoomedOut.hidden = coarse(map) === null;
+  renderTowers(map);
+}
+
+/** Marks the chosen carrier's towers in view, from TILE_ZOOM on and while the toggle is on. */
+function renderTowers(map) {
+  const view = showTowers.checked && !select.disabled ? tilesShown(map) : [];
+  const sites = view.flatMap((tile) => towers.tiles.get(tile) ?? []);
+  map.getSource("towers").setData(towerFeatures(sites, carrierName(select.value)));
 }
 
 /** Says why nothing shows, when nothing does. */
@@ -115,6 +133,8 @@ const tilesShown = (map) => (coarse(map) === null ? viewTiles(map) : []);
 async function load(map) {
   const resolution = coarse(map);
   const view = tilesShown(map);
+  // Towers load on their own: a tower file that fails leaves the measurements' status alone.
+  if (showTowers.checked) towers.load(view).then(() => renderTowers(map));
   const loaded = Promise.all([loadTiles(view), overview.load(resolution === null ? [] : [resolution])]);
   if (view.some((tile) => fetching.has(tile)) || overview.fetching.has(resolution)) setStatus("Carregando… · Loading…");
   // Each load asks both loaders, so either one's latest load is this page's latest.
@@ -129,6 +149,23 @@ async function load(map) {
     return;
   }
   explain(map, view);
+}
+
+/** The operators licensed at [site], the chosen carrier first, and what a tower means. */
+function towerPopup(site) {
+  const root = document.createElement("div");
+  for (const line of towerLines(site, carrierName(select.value))) {
+    const row = document.createElement("p");
+    const name = document.createElement("strong");
+    name.textContent = line.name;
+    row.append(name, ` ${line.generations}`);
+    root.append(row);
+  }
+  const note = document.createElement("p");
+  note.className = "when";
+  note.textContent = "Torre licenciada pela Anatel. Não indica cobertura.";
+  root.append(note);
+  return root;
 }
 
 /** The cell's carriers, one line each, best first, and when it was last measured. */
@@ -172,13 +209,29 @@ map.on("load", () => {
     id: "cells-line", type: "line", source: "cells",
     paint: { "line-color": byShade, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 3, 15, 1] },
   });
+  map.addSource("towers", {
+    type: "geojson", data: { type: "FeatureCollection", features: [] }, attribution: "Torres: Anatel",
+  });
+  map.addLayer({
+    id: "towers", type: "circle", source: "towers",
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 3, 15, 6],
+      "circle-color": colour("tower"), "circle-stroke-color": "#fff", "circle-stroke-width": 1.5,
+    },
+  });
   map.on("click", (e) => {
+    const [tower] = map.queryRenderedFeatures(e.point, { layers: ["towers"] });
+    if (tower) {
+      const site = towers.cells.get(tower.properties.key);
+      new maplibregl.Popup({ maxWidth: "340px" }).setLngLat(e.lngLat).setDOMContent(towerPopup(site)).addTo(map);
+      return;
+    }
     const [hit] = map.queryRenderedFeatures(e.point, { layers: ["cells-fill", "cells-line"] });
     if (!hit) return;
     const cell = cells.get(hit.properties.h3) ?? overview.cells.get(hit.properties.h3);
     new maplibregl.Popup({ maxWidth: "340px" }).setLngLat(e.lngLat).setDOMContent(popup(cell)).addTo(map);
   });
-  for (const layer of ["cells-fill", "cells-line"]) {
+  for (const layer of ["cells-fill", "cells-line", "towers"]) {
     map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
     map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
   }
@@ -187,5 +240,6 @@ map.on("load", () => {
     render(map);
     explain(map, tilesShown(map));
   });
+  showTowers.addEventListener("change", () => load(map));
   load(map);
 });

@@ -3,12 +3,12 @@
 
 /**
  * A loader over `fetchTile(tile)`, which resolves to the tile's cells (an empty array for a tile
- * with no published cells) or rejects.
+ * with no published cells) or rejects. `keyOf` gives the key each cell is stored by.
  */
-export function tileLoader(fetchTile) {
+export function tileLoader(fetchTile, keyOf = (cell) => cell.h3) {
   /** Each requested tile's cells. */
   const tiles = new Map();
-  /** Every fetched cell by H3 index. */
+  /** Every fetched cell by its key, the H3 index unless `keyOf` says otherwise. */
   const cells = new Map();
   /**
    * Each tile being fetched, with the fetch that stores its cells; a failed fetch leaves its tile
@@ -31,7 +31,7 @@ export function tileLoader(fetchTile) {
       if (fetching.has(tile)) continue;
       fetching.set(tile, fetchTile(tile).then((published) => {
         tiles.set(tile, published);
-        for (const cell of published) cells.set(cell.h3, cell);
+        for (const cell of published) cells.set(keyOf(cell), cell);
       }).finally(() => fetching.delete(tile)));
     }
     const results = await Promise.allSettled(pending.map((tile) => fetching.get(tile)));
