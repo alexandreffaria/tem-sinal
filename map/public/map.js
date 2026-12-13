@@ -414,7 +414,7 @@ map.on("load", async () => {
   // An icon that fails to load or decode leaves the towers undrawn; the measurements still show.
   if (await towerIcon.decode().then(() => true, () => false)) map.addImage("tower", towerIcon, { pixelRatio: 2 });
   map.addSource("cells", {
-    type: "geojson", data: { type: "FeatureCollection", features: [] }, attribution: 'Operadoras: ' +
+    type: "geojson", data: { type: "FeatureCollection", features: [] }, attribution: 'Operadoras <span class="en">· Carriers</span>: ' +
       '<a href="https://en.wikipedia.org/wiki/Mobile_country_code">Wikipedia</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>)',
   });
   const byShade = ["match", ["get", "shade"],
@@ -426,7 +426,8 @@ map.on("load", async () => {
     paint: { "line-color": byShade, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 3, 15, 1] },
   });
   map.addSource("towers", {
-    type: "geojson", data: { type: "FeatureCollection", features: [] }, attribution: 'Torres: Anatel; <a href="https://opencellid.org">OpenCelliD</a>, agrupado ' +
+    type: "geojson", data: { type: "FeatureCollection", features: [] }, attribution: 'Torres <span class="en">· Towers</span>: Anatel; ' +
+      '<a href="https://opencellid.org">OpenCelliD</a>, agrupado <span class="en">· grouped</span> ' +
       '(<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>)',
   });
   map.addLayer({
