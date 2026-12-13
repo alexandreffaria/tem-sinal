@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 45
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -166,5 +166,18 @@ jobs:
         with:
           path: map/public
 
+      # Pages sometimes fails a deployment ("Deployment failed, try again later.") or leaves it
+      # syncing past the timeout, and a deployment of the same commit minutes later succeeds. A
+      # failed or timed-out deployment is cancelled by the action, so the artifact is deployed once
+      # more after a wait; the job fails only if that attempt fails too. The action caps its wait
+      # for a deployment at 10 minutes, whatever `timeout` says.
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      - if: ${{ steps.deployment.outcome == 'failure' }}
+        run: sleep 120
+
+      - id: retry
+        if: ${{ steps.deployment.outcome == 'failure' }}
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
