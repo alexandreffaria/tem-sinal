@@ -5,6 +5,21 @@ Issue numbers here written before the move to tem-sinal are the archive's,
 
 Settled decisions, newest first. Each links the president card it came from (`decisions/`).
 
+## 2026-12-13: Tower coverage is estimated over the terrain, never in circles
+
+The owner chose a terrain-aware estimate of where each tower's signal reaches (card
+`20261213rg4e`, option `terrain`); circles by band are ruled out, because in the mountains the
+app is for they paint valleys behind ridges as covered. `map/estimate.js` computes it offline:
+for each tower site, line of sight over SRTM elevation (AWS Terrain Tiles' 1 arc-second `skadi`
+tiles, an open dataset on the Registry of Open Data on AWS; SRTM is public domain from NASA and
+USGS, and the tiles credit their sources), with the antenna assumed at 30 m and the phone at
+1.5 m, then free-space or plane-earth loss, whichever is greater, plus knife-edge diffraction
+past the highest horizon, from an assumed 30 dBm per LTE reference signal, to Android's LTE level
+0 to 4. Each operator counts on the lowest band it licenses at a site, out to 30 km. It writes one
+file per map tile of the cells with an estimated level, never mixed with measured cells. It is
+still a guess: where the map shows it, it is off by default, labelled "estimativa", and drawn
+under measured cells. No elevation data is committed.
+
 ## 2026-12-13: Only a change to the app publishes a release
 
 The Release workflow runs only for pushes to `main` that touch what the Gradle build reads:
