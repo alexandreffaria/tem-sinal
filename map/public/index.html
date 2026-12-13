@@ -50,6 +50,8 @@
     .note { font-size: 13px; margin: 6px 0 0; max-width: 280px; }
     .tower { flex: none; width: 14px; height: 18px; }
     .panel label.toggle { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 13px; color: var(--text); }
+    #nearest { display: block; margin: 8px 0 0; font: inherit; font-size: 14px; padding: 6px 12px; border: none; border-radius: 6px; background: var(--signal-3); color: #fff; cursor: pointer; }
+    #nearest:disabled { opacity: 0.6; cursor: default; }
     .privacy { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); }
     #status:empty { display: none; }
     #status {
@@ -82,6 +84,8 @@
       <li><img class="tower" src="tower.svg" alt=""><span>Torre da operadora <span class="en">· Carrier's tower</span></span></li>
     </ul>
     <label class="toggle"><input type="checkbox" id="towers" checked> Mostrar torres <span class="en">· Show towers</span></label>
+    <button id="nearest" type="button">Sinal mais perto <span class="en">· Nearest signal</span></button>
+    <p id="nearest-result" class="note" role="status" hidden></p>
     <p id="zoomed-out" class="note" hidden>Cada hexágono mostra o melhor que algum ponto medido dentro dele teve. Aproxime para ver cada ponto. <span class="en">· Each hexagon shows the best any measured spot inside it had. Zoom in to see each spot.</span></p>
     <a class="privacy" href="privacy.html">Privacidade · Privacy</a>
   </div>

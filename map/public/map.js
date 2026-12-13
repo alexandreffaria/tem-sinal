@@ -4,9 +4,10 @@
 // maplibregl and h3 are the globals of the scripts index.html loads.
 import { coarseShade, shade } from "./label.js";
 import { VERDICTS, carrierLines, carrierName, measuredWhen } from "./describe.js";
-import { TILE_ZOOM, overviewResolution, tilesInView } from "./tiles.js";
+import { TILE_RESOLUTION, TILE_ZOOM, overviewResolution, tilesInView } from "./tiles.js";
 import { tileLoader } from "./loader.js";
 import { siteKey, towerFeatures, towerLines } from "./towers.js";
+import { nearest, nearestLines } from "./nearest.js";
 
 const BUCKET = "cellsignalmapper-a9da1.firebasestorage.app";
 /** Served by `node serve.js` with the fixtures when the page runs on this machine. */
@@ -21,6 +22,8 @@ const select = document.getElementById("carrier");
 const zoomedOut = document.getElementById("zoomed-out");
 const status = document.getElementById("status");
 const showTowers = document.getElementById("towers");
+const nearestButton = document.getElementById("nearest");
+const nearestResult = document.getElementById("nearest-result");
 
 /** The published file at [path]; one not published (404) is an empty array. */
 async function fetchPublic(path) {
@@ -151,6 +154,60 @@ async function load(map) {
   explain(map, view);
 }
 
+/** The browser's position, asked for once; it stays on this page. */
+function position() {
+  return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
+    ({ coords }) => resolve({ lat: coords.latitude, lng: coords.longitude }), reject,
+    { enableHighAccuracy: true, timeout: 30000, maximumAge: 60000 }));
+}
+
+/** The line from [here] to [found], and a dot at [found], for the "nearest" layers, coloured as [shade]. */
+const way = (here, found, shade) => [
+  { type: "Feature", properties: { colour: colour(shade) }, geometry: { type: "LineString", coordinates: [[here.lng, here.lat], [found.lng, found.lat]] } },
+  { type: "Feature", properties: { colour: colour(shade) }, geometry: { type: "Point", coordinates: [found.lng, found.lat] } },
+];
+
+/** Room around fitted bounds that keeps them clear of the panel: beside it on a wide screen, below it on a phone. */
+function clearOfPanel() {
+  const panel = document.querySelector(".panel").getBoundingClientRect();
+  const room = { top: 60, right: 60, bottom: 60, left: 60 };
+  if (panel.right < window.innerWidth / 2) room.left = panel.right + 40;
+  else room.top = panel.bottom + 40;
+  return room;
+}
+
+/**
+ * Finds, around the browser's position, the nearest cell where the chosen carrier has signal and
+ * the nearest where emergency calls get through, draws the way to each and says how far and which
+ * way. Loads the tiles around the position first, so it searches about a tile in every direction;
+ * with no connection it searches what is already loaded.
+ */
+async function showNearest(map) {
+  nearestButton.disabled = true;
+  nearestResult.hidden = false;
+  nearestResult.textContent = "Procurando sua posição… · Finding your position…";
+  try {
+    const here = await position();
+    const { failed } = await loadTiles(h3.gridDisk(h3.latLngToCell(here.lat, here.lng, TILE_RESOLUTION), 1));
+    updateCarriers();
+    const found = nearest(cells.values(), select.value, here, h3.cellToLatLng);
+    const lines = nearestLines(found, here);
+    if (failed) lines.push("Sem conexão: só com o que já foi carregado");
+    nearestResult.textContent = lines.join(". ");
+    const ways = [{ type: "Feature", properties: { colour: "#1a1a1a" }, geometry: { type: "Point", coordinates: [here.lng, here.lat] } }];
+    if (found.emergency) ways.push(...way(here, found.emergency, "emergency"));
+    if (found.signal) ways.push(...way(here, found.signal, "signal-3"));
+    map.getSource("nearest").setData({ type: "FeatureCollection", features: ways });
+    const bounds = new maplibregl.LngLatBounds([here.lng, here.lat], [here.lng, here.lat]);
+    for (const { geometry } of ways) if (geometry.type === "Point") bounds.extend(geometry.coordinates);
+    map.fitBounds(bounds, { padding: clearOfPanel(), maxZoom: 15 });
+  } catch {
+    nearestResult.textContent = "Não foi possível saber sua posição. · Couldn't get your position.";
+  } finally {
+    nearestButton.disabled = false;
+  }
+}
+
 /** The operators at [site], the chosen carrier first, and where the site comes from. */
 function towerPopup(site) {
   const root = document.createElement("div");
@@ -228,6 +285,16 @@ map.on("load", async () => {
       "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.6, 15, 1],
     },
   });
+  map.addSource("nearest", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  map.addLayer({
+    id: "nearest", type: "line", source: "nearest", filter: ["==", ["geometry-type"], "LineString"],
+    layout: { "line-cap": "round" },
+    paint: { "line-color": ["get", "colour"], "line-width": 4, "line-dasharray": [1, 2] },
+  });
+  map.addLayer({
+    id: "nearest-ends", type: "circle", source: "nearest", filter: ["==", ["geometry-type"], "Point"],
+    paint: { "circle-color": ["get", "colour"], "circle-radius": 7, "circle-stroke-color": "#fff", "circle-stroke-width": 2 },
+  });
   map.on("click", (e) => {
     const [tower] = map.queryRenderedFeatures(e.point, { layers: ["towers"] });
     if (tower) {
@@ -250,5 +317,6 @@ map.on("load", async () => {
     explain(map, tilesShown(map));
   });
   showTowers.addEventListener("change", () => load(map));
+  nearestButton.addEventListener("click", () => showNearest(map));
   load(map);
 });
