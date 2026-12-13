@@ -121,3 +121,10 @@ test("the tiles that loaded are stored when another tile in the view fails", asy
   assert.deepEqual([...loader.tiles.keys()].sort(), ["a", "c"]);
   assert.deepEqual([...loader.cells.keys()].sort(), ["a1", "a2", "c1"]);
 });
+
+test("cells are stored by the key keyOf gives", async () => {
+  const { tiles, cells, load } = tileLoader(async () => [{ lat: -1, lng: -2 }], (site) => `${site.lat},${site.lng}`);
+  await load(["a"]);
+  assert.deepEqual(tiles.get("a"), [{ lat: -1, lng: -2 }]);
+  assert.deepEqual(cells.get("-1,-2"), { lat: -1, lng: -2 });
+});
