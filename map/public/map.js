@@ -200,7 +200,7 @@ async function showNearest(map) {
     const found = nearest(cells.values(), select.value, here, h3.cellToLatLng);
     const lines = nearestLines(found, here);
     if (failed) lines.push("Sem conexão: só com o que já foi carregado");
-    nearestResult.textContent = lines.join(". ");
+    nearestResult.textContent = `${lines.join(". ")}.`;
     const ways = [{ type: "Feature", properties: { colour: "#1a1a1a" }, geometry: { type: "Point", coordinates: [here.lng, here.lat] } }];
     if (found.emergency) ways.push(...way(here, found.emergency, "emergency"));
     if (found.signal) ways.push(...way(here, found.signal, "signal-3"));

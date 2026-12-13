@@ -26,6 +26,8 @@ test("directions are one of 8", () => {
 test("distances read as metres or kilometres", () => {
   assert.equal(metresText(3), "10 m");
   assert.equal(metresText(347), "350 m");
+  assert.equal(metresText(994), "990 m");
+  assert.equal(metresText(999), "1,0 km");
   assert.equal(metresText(1234), "1,2 km");
 });
 
@@ -53,7 +55,7 @@ test("a cell where you are is here", () => {
 
 test("only emergency calls, or nothing, near", () => {
   const onlyEmergency = nearest([cell(-20.01, -45, { A: EMERGENCY })], "A", here, centre);
-  assert.deepEqual(nearestLines(onlyEmergency, here), ["Nenhum sinal medido perto daqui.", "Só emergência a 1,1 km para sul"]);
+  assert.deepEqual(nearestLines(onlyEmergency, here), ["Nenhum sinal medido perto daqui", "Só emergência a 1,1 km para sul"]);
   const nothing = nearest([cell(-20.01, -45, { A: NONE, B: SIGNAL })], "A", here, centre);
-  assert.deepEqual(nearestLines(nothing, here), ["Nenhum sinal medido perto daqui."]);
+  assert.deepEqual(nearestLines(nothing, here), ["Nenhum sinal medido perto daqui"]);
 });
