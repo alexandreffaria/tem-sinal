@@ -4,23 +4,16 @@ on:
   push:
     branches:
       - main
-    paths-ignore:
-      - 'decisions/**'
-      - 'plans/**'
-      - 'docs/**'
-      - '.claude/**'
-      - 'functions/**'
-      - 'map/**'
-      - 'store/**'
-      - 'firestore.rules'
-      - 'firestore.indexes.json'
-      - 'storage.rules'
-      - 'storage.cors.json'
-      - 'firebase.json'
-      - '**.md'
-      - '.github/workflows/ci.yml'
-      - '.github/workflows/deploy.yml'
-      - '.github/workflows/pages.yml'
+    # Only the files the Gradle build reads make the app, so only a change to one of them
+    # releases; anything else would publish the same app under a new version code.
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - '.github/workflows/release.yml'
 
 permissions:
   contents: write

@@ -5,6 +5,15 @@ Issue numbers here written before the move to tem-sinal are the archive's,
 
 Settled decisions, newest first. Each links the president card it came from (`decisions/`).
 
+## 2026-12-13: Only a change to the app publishes a release
+
+The Release workflow runs only for pushes to `main` that touch what the Gradle build reads:
+`app/`, `gradle/` (the wrapper, the version catalog and the dependency checksums),
+`build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `gradlew`, and the workflow
+itself. Any other change, such as the map, the functions, docs or `.gitignore`, never releases,
+so each version code is a different app. A new file the build reads goes on the list in the
+same pull request.
+
 ## 2026-12-13: The map page saves areas for use offline
 
 To check signal on the trail without a connection, the website works offline rather than the app
