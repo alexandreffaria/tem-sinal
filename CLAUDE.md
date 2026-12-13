@@ -1,9 +1,9 @@
 # Com Sinal
 
-An Android app that crowdsources cell signal across Brazil, so climbers and anyone heading into the
-backcountry can see, before they go, where each carrier has signal and where only emergency calls
-get through. The app logs samples offline and uploads them later; a public map shows the
-aggregated result.
+An Android app that crowdsources cell signal, started in Brazil and published in most countries, so
+climbers and anyone heading into the backcountry can see, before they go, where each carrier has
+signal and where only emergency calls get through. The app logs samples offline and uploads them
+later; a public map shows the aggregated result.
 
 The rules and the checks are in `plans/README.md`; the work is the GitHub issues labelled `board`.
 Read it before doing anything; its rules apply to every session. Where the project stands and why: `plans/audit-2026-11-12.md`.

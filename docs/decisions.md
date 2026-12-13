@@ -66,15 +66,16 @@ warning and publishes Anatel's sites. No OpenCelliD or Wikipedia data is committ
 
 ## 2026-12-13: Com Sinal is published everywhere but the EU, EEA, UK and Switzerland
 
-The first production release (1.0.1073, 2026-12-11) targeted Brazil only, under the LGPD alone.
-The owner then asked for the app and its towers worldwide. Play now targets every country except
-the EU, the EEA, the UK and Switzerland: the GDPR's would bring an EU and a UK representative
-(art. 27) and more legal text, worth a lawyer's look, which can be added later. The privacy page
-and the app's texts no longer name only the LGPD: consent is the basis wherever people are, they
-can ask for access, correction and deletion, withdraw consent and complain to their own data
-protection authority, and the LGPD and the ANPD are named for Brazil. Play applies the same
-targeting to the unused open-testing track; the closed test keeps its own 178 countries. Decided
-by the owner on card `20261213wd9p` (#275).
+The first production release (1.0.1073, 2026-12-11) targeted Brazil only, under the LGPD alone. The
+owner then asked for the app and its towers worldwide. Play now targets every country except the EU,
+the EEA, the UK and Switzerland: the GDPR and the UK GDPR would bring an EU and a UK representative
+(art. 27) and more legal text, worth a lawyer's look, which can be added later. The privacy page and
+the app's texts no longer name only the LGPD: consent is the basis wherever people are, they can ask
+for access, correction and deletion, withdraw consent and complain to their own data protection
+authority, and the LGPD and the ANPD are named for Brazil. Play also leaves out Gibraltar, which has
+UK-style GDPR, and its "Rest of world" bucket, which includes EU outermost regions such as Réunion
+and Martinique. Play applies the same targeting to the unused open-testing track; the closed test
+keeps its own 178 countries. Decided by the owner on card `20261213wd9p` (#275).
 
 ## 2026-12-13: The map's towers come from Anatel's licensed stations
 
