@@ -15,8 +15,27 @@ export const SHELL = [
 ];
 
 /**
- * The answer to [request] (a GET): the network's, and when the network fails, the copy kept in
- * any cache. A file of [shell] (absolute URLs) is kept again each time the network answers it.
+ * The key [url] is kept under: a vector tile's without the version in its path
+ * (`planet/<version>/14/x/y.pbf` is kept as `planet/14/x/y.pbf`), since the base map's version
+ * changes about weekly and a tile of any version draws the same place.
+ */
+export const keyOf = (url) => url.replace(/\/[^/]+\/(\d+\/\d+\/\d+\.pbf)$/, "/$1");
+
+/**
+ * The copy of [url] kept in the newest cache that has one. Cache names sort by age: saved areas
+ * are named by when they were saved, and "shell" (which shares no file with them) sorts after.
+ */
+async function kept(caches, url) {
+  for (const name of (await caches.keys()).sort().reverse()) {
+    const response = await (await caches.open(name)).match(keyOf(url), { ignoreVary: true });
+    if (response) return response;
+  }
+  return undefined;
+}
+
+/**
+ * The answer to [request] (a GET): the network's, and when the network fails, the newest kept
+ * copy. A file of [shell] (absolute URLs) is kept again each time the network answers it.
  */
 export async function respond(request, shell, caches, fetch) {
   const url = new URL(request.url);
@@ -26,8 +45,8 @@ export async function respond(request, shell, caches, fetch) {
     if (response.ok && shell.has(url.href)) await (await caches.open(SHELL_CACHE)).put(url.href, response.clone());
     return response;
   } catch (error) {
-    const kept = await caches.match(url.href, { ignoreVary: true });
-    if (kept) return kept;
+    const response = await kept(caches, url.href);
+    if (response) return response;
     throw error;
   }
 }
@@ -86,9 +105,10 @@ export const META = "area.json";
 const AREA = "area-";
 
 /**
- * Keeps the answers to [urls] (200 or 404) in a new cache named after [meta].savedAt, fetching
- * at most PARALLEL at a time, and then [meta] with the size; [progress] gets the share done. A
- * file that fails, or passing MAX_BYTES (a RangeError), stops it and deletes what it kept.
+ * Keeps the answers to [urls] (200 or 404), each under its keyOf, in a new cache named after
+ * [meta].savedAt, fetching at most PARALLEL at a time, and then [meta] with the size; [progress]
+ * gets the share done. A file that fails, or passing MAX_BYTES (a RangeError), stops it and
+ * deletes what it kept.
  */
 export async function saveArea(caches, fetch, urls, meta, progress) {
   const name = `${AREA}${meta.savedAt}`;
@@ -105,7 +125,7 @@ export async function saveArea(caches, fetch, urls, meta, progress) {
         bytes += body.byteLength;
         if (bytes > MAX_BYTES) throw new RangeError(`over ${MAX_BYTES} bytes`);
         const type = response.headers.get("Content-Type");
-        await cache.put(url, new Response(body, { status: response.status, headers: type ? { "Content-Type": type } : {} }));
+        await cache.put(keyOf(url), new Response(body, { status: response.status, headers: type ? { "Content-Type": type } : {} }));
         progress(++done / urls.length);
       } catch (error) {
         queue.length = 0;

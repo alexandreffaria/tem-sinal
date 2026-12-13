@@ -24,10 +24,6 @@ function fakeCaches() {
     open,
     keys: async () => [...stores.keys()],
     delete: async (name) => stores.delete(name),
-    match: async (url) => {
-      for (const store of stores.values()) if (store.has(url)) return store.get(url).clone();
-      return undefined;
-    },
   };
 }
 
@@ -54,6 +50,22 @@ test("with no network, the kept copy answers, from the shell or a saved area", a
   await (await caches.open("area-1")).put(`${PAGE}towers/85a8.json`, new Response("towers"));
   assert.equal(await (await respond(new Request(`${PAGE}#13/-20/-45`), new Set([PAGE]), caches, offline)).text(), "page");
   assert.equal(await (await respond(new Request(`${PAGE}towers/85a8.json`), new Set(), caches, offline)).text(), "towers");
+});
+
+test("with no network, the newest area answers, and a tile of another base-map version stands in", async () => {
+  const caches = fakeCaches();
+  const OFM = "https://tiles.example/";
+  const files = (version, cells) => async (url) => new Response(
+    url === `${OFM}planet` ? `{"tiles":["${OFM}planet/${version}/{z}/{x}/{y}.pbf"]}` : url.endsWith("cells") ? cells : `tile ${version}`);
+  await saveArea(caches, files("v1", "old cells"), [`${OFM}planet`, `${OFM}planet/v1/14/1/2.pbf`, `${OFM}planet/v1/14/1/3.pbf`, `${PAGE}cells`],
+    { savedAt: "2026-12-01T00:00:00.000Z", view: "#1" }, () => {});
+  await saveArea(caches, files("v2", "new cells"), [`${OFM}planet`, `${OFM}planet/v2/14/1/2.pbf`, `${PAGE}cells`],
+    { savedAt: "2026-12-13T00:00:00.000Z", view: "#2" }, () => {});
+  const answer = async (url) => (await respond(new Request(url), new Set(), caches, offline)).text();
+  assert.match(await answer(`${OFM}planet`), /planet\/v2\//);
+  assert.equal(await answer(`${PAGE}cells`), "new cells");
+  assert.equal(await answer(`${OFM}planet/v2/14/1/2.pbf`), "tile v2");
+  assert.equal(await answer(`${OFM}planet/v2/14/1/3.pbf`), "tile v1");
 });
 
 test("with no network and no copy, the request fails", async () => {

@@ -15,8 +15,10 @@ Latin glyphs and the vector tiles from the view's zoom to 14, which draw the dee
 measured tiles, the whole overview and the towers, in a Cache Storage cache per area. The page
 shows an estimate before saving and the progress while saving, asks for persistent storage, lists
 the saved areas with a delete button each, and says the browser can clear them if the phone runs
-low on space. With no connection the service worker answers from the saved copies, so the map,
-its cells, its towers and "Sinal mais perto" work from what was saved. Only public data is saved.
+low on space. With no connection the service worker answers from the newest saved copy, so the
+map, its cells, its towers and "Sinal mais perto" work from what was saved. Base-map tiles are
+kept without the version in their path (OpenFreeMap's changes about weekly), so an area saved
+before an update still draws under a newer area's style. Only public data is saved.
 
 OpenFreeMap's terms (openfreemap.org/tos, read 2026-12-13) forbid collecting its data in
 automated ways except offline downloads in an app that lets users download areas, each download
