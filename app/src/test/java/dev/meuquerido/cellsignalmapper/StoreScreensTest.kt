@@ -103,7 +103,7 @@ class StoreScreensTest {
 
     @Composable
     private fun Main(state: LoggerUiState) =
-        MainScreen(state, null, noAction, noAction, noAction, noAction)
+        MainScreen(state, null, noAction, noAction, noAction, noAction, { it(null) })
 
     @Test
     fun logging() {

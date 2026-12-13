@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.location.Location
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -83,6 +84,26 @@ class MainActivity : ComponentActivity() {
         coarseLocationGranted = isGranted(Manifest.permission.ACCESS_COARSE_LOCATION),
         phoneStateGranted = isGranted(Manifest.permission.READ_PHONE_STATE),
     )
+
+    /**
+     * Passes the phone's last known position to [onResult], or null when location permission is
+     * missing, no position is known or the lookup fails. Starts no location request.
+     */
+    private fun lastPosition(onResult: (Location?) -> Unit) {
+        if (!isGranted(Manifest.permission.ACCESS_FINE_LOCATION) &&
+            !isGranted(Manifest.permission.ACCESS_COARSE_LOCATION)
+        ) {
+            onResult(null)
+            return
+        }
+        try {
+            fusedLocationClient.lastLocation
+                .addOnSuccessListener { onResult(it) }
+                .addOnFailureListener { onResult(null) }
+        } catch (_: SecurityException) {
+            onResult(null)
+        }
+    }
 
     private val firstLogWarningFile get() = java.io.File(filesDir, FIRST_LOG_WARNING_FILE_NAME)
 
@@ -222,7 +243,8 @@ class MainActivity : ComponentActivity() {
                     onToggle = { toggleLogging { showFirstLogWarning = true } },
                     onShowSharing = { showSharing = true },
                     onShowDataSent = { showDataSent = true },
-                    onShowRecordings = { showRecordings = true }
+                    onShowRecordings = { showRecordings = true },
+                    lastPosition = ::lastPosition
                 )
             }
         }

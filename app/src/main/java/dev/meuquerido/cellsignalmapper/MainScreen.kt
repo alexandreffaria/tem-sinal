@@ -1,5 +1,6 @@
 package dev.meuquerido.cellsignalmapper
 
+import android.location.Location
 import android.os.SystemClock
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -47,9 +48,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 /** The public map of the aggregated samples. */
 const val MAP_URL = "https://comsinal.com.br/"
+
+/**
+ * [MAP_URL] at zoom 13 centred on [latitude], [longitude], rounded to 3 decimals (about 100 m),
+ * with a '.' decimal separator in every locale.
+ */
+fun mapUrl(latitude: Double, longitude: Double): String =
+    String.format(Locale.ROOT, "%s#13/%.3f/%.3f", MAP_URL, latitude, longitude)
 
 /** The app's Google Play listing, where people rate it. */
 const val PLAY_URL = "https://play.google.com/store/apps/details?id=br.com.comsinal"
@@ -58,7 +67,9 @@ const val PLAY_URL = "https://play.google.com/store/apps/details?id=br.com.comsi
  * The main screen over the [Hills] and [Birds]: the wordmark and, while recording, how long it
  * has run; [permissionMessage] while a permission is denied; the [LoggerButton] and the hint
  * below it; the [SignalCards] of [loggerState]; and the links to the map, [onShowRecordings],
- * [onShowSharing] and [onShowDataSent]. In one column, or two when the window is wider than tall.
+ * [onShowSharing] and [onShowDataSent]. The map opens at the position [lastPosition] passes to
+ * its callback, or without one when it passes null. In one column, or two when the window is
+ * wider than tall.
  * The content scrolls when the window is too short for it; when it fits, the links sit at the
  * bottom, because the scroll keeps the window's height as its minimum.
  */
@@ -69,7 +80,8 @@ fun MainScreen(
     onToggle: () -> Unit,
     onShowSharing: () -> Unit,
     onShowDataSent: () -> Unit,
-    onShowRecordings: () -> Unit
+    onShowRecordings: () -> Unit,
+    lastPosition: ((Location?) -> Unit) -> Unit
 ) {
     Box(Modifier.fillMaxSize()) {
         Hills(Modifier.fillMaxSize())
@@ -89,7 +101,7 @@ fun MainScreen(
             val cards = @Composable {
                 SignalCards(loggerState.sims, loggerState.gps, loggerState.signalStrength)
             }
-            val links = @Composable { Links(onShowSharing, onShowDataSent, onShowRecordings) }
+            val links = @Composable { Links(onShowSharing, onShowDataSent, onShowRecordings, lastPosition) }
             // Wider than tall, as in landscape: two columns, because stacked they don't fit.
             if (maxWidth > maxHeight) {
                 Row(
@@ -181,11 +193,16 @@ private fun TopRow(loggerState: LoggerUiState) {
 }
 
 /**
- * The card of links: the map (in the browser), the recordings and the Play listing, then two
- * small links.
+ * The card of links: the map (in the browser, at [lastPosition] when there is one), the
+ * recordings and the Play listing, then two small links.
  */
 @Composable
-private fun Links(onShowSharing: () -> Unit, onShowDataSent: () -> Unit, onShowRecordings: () -> Unit) {
+private fun Links(
+    onShowSharing: () -> Unit,
+    onShowDataSent: () -> Unit,
+    onShowRecordings: () -> Unit,
+    lastPosition: ((Location?) -> Unit) -> Unit
+) {
     val uriHandler = LocalUriHandler.current
     // openUri throws IllegalArgumentException when no app on the phone can open the address;
     // the tap then does nothing.
@@ -202,7 +219,11 @@ private fun Links(onShowSharing: () -> Unit, onShowDataSent: () -> Unit, onShowR
             .background(Neblina.card)
             .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 4.dp)
     ) {
-        LinkRow(stringResource(R.string.see_map)) { open(MAP_URL) }
+        LinkRow(stringResource(R.string.see_map)) {
+            lastPosition { position ->
+                open(position?.let { mapUrl(it.latitude, it.longitude) } ?: MAP_URL)
+            }
+        }
         HorizontalDivider(color = Neblina.divider)
         LinkRow(stringResource(R.string.my_recordings), onShowRecordings)
         HorizontalDivider(color = Neblina.divider)

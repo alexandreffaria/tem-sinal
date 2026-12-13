@@ -29,7 +29,7 @@ class DarkThemeTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             CellSignalMapperTheme(darkTheme) {
-                MainScreen(LoggerUiState(), null, {}, {}, {}, {})
+                MainScreen(LoggerUiState(), null, {}, {}, {}, {}, { it(null) })
                 SharingDialog(onDismiss = {})
             }
         }
