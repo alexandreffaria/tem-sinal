@@ -27,6 +27,12 @@ file per map tile of the cells with an estimated level, never mixed with measure
 still a guess: where the map shows it, it is off by default, labelled "estimativa", and drawn
 under measured cells. No elevation data is committed.
 
+Since measured cells near towers can't tell whether the estimate holds in the backcountry, the
+owner chose to keep the script but leave it off the map (card `20261213ce7v`, option
+`hold-layer`): the map layer (#271) and the published estimate files (#333) wait until enough
+cells are measured more than 5 km from a carrier's sites to compare against (#349). Land-cover
+clutter (#348) can still be added meanwhile.
+
 ## 2026-12-13: Only a change to the app publishes a release
 
 The Release workflow runs only for pushes to `main` that touch what the Gradle build reads:
