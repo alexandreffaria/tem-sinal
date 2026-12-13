@@ -29,6 +29,9 @@
     <string name="first_log_start">Começar</string>
     <string name="cancel">Cancelar</string>
     <string name="dismiss">Fechar</string>
+    <string name="not_now">Agora não</string>
+    <string name="battery_exemption_text">Com a tela desligada, o Android pausa a gravação se o Com Sinal não puder funcionar sem otimização de bateria. Na próxima tela, encontre o Com Sinal e permita.</string>
+    <string name="battery_exemption_open">Abrir configurações</string>
 
     <string name="see_map">Ver o mapa</string>
     <string name="what_is_shared">O que é compartilhado?</string>

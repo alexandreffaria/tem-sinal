@@ -36,6 +36,9 @@
     <string name="first_log_start">Start</string>
     <string name="cancel">Cancel</string>
     <string name="dismiss">Dismiss</string>
+    <string name="not_now">Not now</string>
+    <string name="battery_exemption_text">With the screen off, Android pauses recording unless Com Sinal is allowed to run without battery optimization. On the next screen, find Com Sinal and allow it.</string>
+    <string name="battery_exemption_open">Open settings</string>
 
     <string name="see_map">See the map</string>
     <string name="what_is_shared">What is shared?</string>

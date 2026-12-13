@@ -24,6 +24,7 @@ import com.google.android.gms.location.LocationServices
 import android.telephony.TelephonyManager
 import com.google.firebase.FirebaseApp
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,8 @@ object UploadOnOpen {
     fun firstInProcess(): Boolean = scheduled.compareAndSet(false, true)
 }
 
+private const val SHOW_BATTERY_EXEMPTION = "showBatteryExemption"
+
 class MainActivity : ComponentActivity() {
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private lateinit var telephonyManager: TelephonyManager
@@ -48,6 +51,9 @@ class MainActivity : ComponentActivity() {
 
     /** Set when the LOG button asked for permissions, so logging starts once they are granted. */
     private var startLoggingWhenGranted = false
+
+    /** True while the battery exemption dialog is open; kept across a rotation. */
+    private var showBatteryExemption by mutableStateOf(false)
 
     private val requestedPermissions = buildList {
         add(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -66,9 +72,7 @@ class MainActivity : ComponentActivity() {
             val startLogging = startLoggingWhenGranted
             startLoggingWhenGranted = false
             permissionMessage = currentDeniedMessage()
-            if (startLogging && permissionMessage == null) {
-                startForegroundService(Intent(this, LoggerService::class.java))
-            }
+            if (startLogging && permissionMessage == null) startLoggerService()
         }
 
     private fun isGranted(permission: String) =
@@ -102,18 +106,37 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startLogging() {
-        val serviceIntent = Intent(this, LoggerService::class.java)
         permissionMessage = currentDeniedMessage()
         if (permissionMessage == null) {
-            startForegroundService(serviceIntent)
+            startLoggerService()
         } else {
             startLoggingWhenGranted = true
             permissionRequest.launch(requestedPermissions)
         }
     }
 
+    /** Starts the logger, then asks for the battery exemption if the app doesn't have it. */
+    private fun startLoggerService() {
+        startForegroundService(Intent(this, LoggerService::class.java))
+        showBatteryExemption = batteryExemptionDue(this)
+    }
+
+    private fun openBatteryExemptionSettings() {
+        showBatteryExemption = false
+        try {
+            startActivity(batteryExemptionSettings(this))
+        } catch (_: ActivityNotFoundException) {
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(SHOW_BATTERY_EXEMPTION, showBatteryExemption)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        showBatteryExemption = savedInstanceState?.getBoolean(SHOW_BATTERY_EXEMPTION) ?: false
         // Bar icons follow the phone's dark mode, as the theme does: dark over the light screen,
         // light over the dark one.
         enableEdgeToEdge(
@@ -158,6 +181,12 @@ class MainActivity : ComponentActivity() {
                             showFirstLogWarning = false
                             answerFirstLogWarning(start = false)
                         }
+                    )
+                }
+                if (showBatteryExemption) {
+                    BatteryExemptionDialog(
+                        onOpenSettings = ::openBatteryExemptionSettings,
+                        onDismiss = { showBatteryExemption = false }
                     )
                 }
                 var showRecordings by rememberSaveable { mutableStateOf(false) }
