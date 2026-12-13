@@ -3,7 +3,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
-  MAX_BYTES, MAX_ZOOM, PARALLEL, SHELL, SHELL_CACHE, respond, saveArea, savedAreas, tileCount, tileRanges, tileUrls,
+  MAX_BYTES, MAX_FILES, MAX_ZOOM, PARALLEL, SHELL, SHELL_CACHE, respond, saveArea, savedAreas, tileCount, tileRanges, tileUrls,
 } from "./public/offline.js";
 
 const PAGE = "https://example.org/map/";
@@ -57,9 +57,9 @@ test("with no network, the newest area answers, and a tile of another base-map v
   const OFM = "https://tiles.example/";
   const files = (version, cells) => async (url) => new Response(
     url === `${OFM}planet` ? `{"tiles":["${OFM}planet/${version}/{z}/{x}/{y}.pbf"]}` : url.endsWith("cells") ? cells : `tile ${version}`);
-  await saveArea(caches, files("v1", "old cells"), [`${OFM}planet`, `${OFM}planet/v1/14/1/2.pbf`, `${OFM}planet/v1/14/1/3.pbf`, `${PAGE}cells`],
+  await saveArea(caches, files("v1", "old cells"), [`${OFM}planet`, `${OFM}planet/v1/14/1/2.pbf`, `${OFM}planet/v1/14/1/3.pbf`], [`${PAGE}cells`],
     { savedAt: "2026-12-01T00:00:00.000Z", view: "#1" }, () => {});
-  await saveArea(caches, files("v2", "new cells"), [`${OFM}planet`, `${OFM}planet/v2/14/1/2.pbf`, `${PAGE}cells`],
+  await saveArea(caches, files("v2", "new cells"), [`${OFM}planet`, `${OFM}planet/v2/14/1/2.pbf`], [`${PAGE}cells`],
     { savedAt: "2026-12-13T00:00:00.000Z", view: "#2" }, () => {});
   const answer = async (url) => (await respond(new Request(url), new Set(), caches, offline)).text();
   assert.match(await answer(`${OFM}planet`), /planet\/v2\//);
@@ -106,7 +106,7 @@ test("saving keeps every file, 404s included, with at most PARALLEL fetches at a
   };
   const urls = Array.from({ length: 10 }, (_, i) => `${PAGE}${i}`).concat(`${PAGE}missing`);
   const shares = [];
-  await saveArea(caches, fetch, urls, { savedAt: "2026-12-13T10:00:00.000Z", view: "#13/-20/-45" }, (share) => shares.push(share));
+  await saveArea(caches, fetch, [], urls, { savedAt: "2026-12-13T10:00:00.000Z", view: "#13/-20/-45" }, (share) => shares.push(share));
   assert.equal(most, PARALLEL);
   assert.equal(shares.at(-1), 1);
   const store = caches.stores.get("area-2026-12-13T10:00:00.000Z");
@@ -120,17 +120,31 @@ test("saving keeps every file, 404s included, with at most PARALLEL fetches at a
 test("a failed file or passing MAX_BYTES keeps nothing", async () => {
   const caches = fakeCaches();
   const meta = { savedAt: "2026-12-13T10:00:00.000Z", view: "#13/-20/-45" };
-  await assert.rejects(saveArea(caches, answering("x", 503), [`${PAGE}a`, `${PAGE}b`], meta, () => {}), /HTTP 503/);
+  await assert.rejects(saveArea(caches, answering("x", 503), [], [`${PAGE}a`, `${PAGE}b`], meta, () => {}), /HTTP 503/);
   const big = async () => new Response(new Uint8Array(MAX_BYTES / 2 + 1));
-  await assert.rejects(saveArea(caches, big, [`${PAGE}a`, `${PAGE}b`, `${PAGE}c`], meta, () => {}), RangeError);
+  await assert.rejects(saveArea(caches, big, [], [`${PAGE}a`, `${PAGE}b`, `${PAGE}c`], meta, () => {}), RangeError);
   assert.equal(caches.stores.size, 0);
   assert.deepEqual(await savedAreas(caches), []);
 });
 
+test("more than MAX_FILES OpenFreeMap files fetches nothing and keeps nothing", async () => {
+  const caches = fakeCaches();
+  let fetched = 0;
+  const fetch = async () => { fetched++; return new Response("x"); };
+  const baseMap = Array.from({ length: MAX_FILES + 1 }, (_, i) => `https://tiles.example/${i}.pbf`);
+  const meta = { savedAt: "2026-12-13T10:00:00.000Z", view: "#13/-20/-45" };
+  await assert.rejects(saveArea(caches, fetch, baseMap, [`${PAGE}a`], meta, () => {}), RangeError);
+  assert.equal(fetched, 0);
+  assert.equal(caches.stores.size, 0);
+  // At MAX_FILES, with the page's own files besides, the area saves.
+  await saveArea(caches, fetch, baseMap.slice(1), [`${PAGE}a`], meta, () => {});
+  assert.equal(fetched, MAX_FILES + 1);
+});
+
 test("saved areas are listed newest first, and one still saving is not", async () => {
   const caches = fakeCaches();
-  await saveArea(caches, answering("x"), [`${PAGE}a`], { savedAt: "2026-12-01T00:00:00.000Z", view: "#1" }, () => {});
-  await saveArea(caches, answering("x"), [`${PAGE}a`], { savedAt: "2026-12-13T00:00:00.000Z", view: "#2" }, () => {});
+  await saveArea(caches, answering("x"), [], [`${PAGE}a`], { savedAt: "2026-12-01T00:00:00.000Z", view: "#1" }, () => {});
+  await saveArea(caches, answering("x"), [], [`${PAGE}a`], { savedAt: "2026-12-13T00:00:00.000Z", view: "#2" }, () => {});
   await caches.open("area-2026-12-14T00:00:00.000Z");
   assert.deepEqual((await savedAreas(caches)).map((area) => area.view), ["#2", "#1"]);
 });

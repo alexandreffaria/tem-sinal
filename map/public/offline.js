@@ -105,12 +105,15 @@ export const META = "area.json";
 const AREA = "area-";
 
 /**
- * Keeps the answers to [urls] (200 or 404), each under its keyOf, in a new cache named after
- * [meta].savedAt, fetching at most PARALLEL at a time, and then [meta] with the size; [progress]
- * gets the share done. A file that fails, or passing MAX_BYTES (a RangeError), stops it and
- * deletes what it kept.
+ * Keeps the answers to [baseMap] (OpenFreeMap's files) and [own] (the page's), 200 or 404, each
+ * under its keyOf, in a new cache named after [meta].savedAt, fetching at most PARALLEL at a
+ * time, and then [meta] with the size; [progress] gets the share done. More than MAX_FILES in
+ * [baseMap] is a RangeError before anything is fetched. A file that fails, or passing MAX_BYTES
+ * (a RangeError), stops it and deletes what it kept.
  */
-export async function saveArea(caches, fetch, urls, meta, progress) {
+export async function saveArea(caches, fetch, baseMap, own, meta, progress) {
+  if (baseMap.length > MAX_FILES) throw new RangeError(`over ${MAX_FILES} OpenFreeMap files`);
+  const urls = [...baseMap, ...own];
   const name = `${AREA}${meta.savedAt}`;
   const cache = await caches.open(name);
   const queue = [...urls];
