@@ -15,7 +15,13 @@ tiles, an open dataset on the Registry of Open Data on AWS; SRTM is public domai
 USGS, and the tiles credit their sources), with the antenna assumed at 30 m and the phone at
 1.5 m, then free-space or plane-earth loss, whichever is greater, plus knife-edge diffraction
 past the highest horizon, from an assumed 30 dBm per LTE reference signal, to Android's LTE level
-0 to 4. Each operator counts on the lowest band it licenses at a site, out to 30 km. It writes one
+0 to 4. The link budget takes its figures from published planning values, never fitted to measured
+cells: ITU-R M.2292's macro rural site (30 dBm EIRP per reference signal, three sectors with the
+ITU-R F.1336 pattern tilted 3° down, the phone assumed 30° off the nearest sector's axis, -3 dBi
+phone antenna, 4 dB body loss), and a fade margin so the level holds in 90% of places, the share
+the map asks of measured readings: 1.28 times 3GPP TR 38.901's 8 dB rural shadow fading. There is
+no loss for vegetation or buildings at the phone, for want of land-cover data per cell; the fade
+margin stands in for it. Each operator counts on the lowest band it licenses at a site, out to 30 km. It writes one
 file per map tile of the cells with an estimated level, never mixed with measured cells. It is
 still a guess: where the map shows it, it is off by default, labelled "estimativa", and drawn
 under measured cells. No elevation data is committed.

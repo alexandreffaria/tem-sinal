@@ -4,8 +4,8 @@
 // and writes, for each map tile given, <tile>.json into the output folder: the cells where some
 // carrier is estimated to have signal, each with that carrier's estimated level, 1 to 4.
 //   node estimate.js public/towers <hgt folder> public/estimate <tile>...
-// An estimate is a guess from geometry and assumed radio figures; it is never mixed with what
-// phones measured.
+// An estimate is a guess from geometry and radio figures published for planning (ITU-R, 3GPP), not
+// fitted to what phones measured, and it is never mixed with what they measured.
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -23,16 +23,93 @@ const METRES_PER_DEGREE = (6_371_000 * Math.PI) / 180;
 /** The Earth's effective radius for radio paths in a standard atmosphere: 4/3 of the real one. */
 const EFFECTIVE_RADIUS_M = (4 / 3) * 6_371_000;
 
-/** Assumed heights above the ground: a tower's antenna and a phone in a hand. */
+/** Assumed heights above the ground: a tower's antenna (ITU-R M.2292, Table 2) and a phone in a hand. */
 export const ANTENNA_M = 30;
 export const PHONE_M = 1.5;
 
 /**
- * Assumed power of one LTE reference signal resource element leaving a macro sector, antenna gain
- * included: 46 dBm over the 1,200 subcarriers of 20 MHz is about 15 dBm each, plus about 17 dBi of
- * gain less 2 dB of cable.
+ * Assumed power of one LTE reference signal resource element leaving a sector along its main beam:
+ * ITU-R M.2292 (Table 2, macro rural below 1 GHz) gives 46 dBm in 10 MHz, 600 subcarriers, so
+ * about 18 dBm each, plus 15 dBi of antenna gain less 3 dB of feeder loss.
  */
 export const EIRP_DBM = 30;
+
+/** The sector antenna's downtilt, its maximum gain and its 3 dB width across: ITU-R M.2292, Table 2. */
+const TILT_DEG = 3;
+const SECTOR_GAIN_DBI = 15;
+const SECTOR_WIDTH_DEG = 65;
+
+/**
+ * How far off a sector's axis a phone is assumed to be. Sites have three sectors 120 degrees apart
+ * (ITU-R M.2292) in directions the tower files don't give, so the nearest sector's axis is 0 to 60
+ * degrees away; this is the median.
+ */
+const SECTOR_OFFSET_DEG = 30;
+
+/** The phone's antenna gain and the loss of the body holding it: ITU-R M.2292, Table 2. */
+export const PHONE_GAIN_DBI = -3;
+export const BODY_LOSS_DB = 4;
+
+/**
+ * The spread of the path loss around its median from what the terrain model can't see (trees,
+ * buildings, the ground's detail): 8 dB, the shadow fading of 3GPP TR 38.901 (Table 7.4.1-1) for
+ * a rural macro path out of sight. The terrain is bare, so a path it leaves open may still be
+ * blocked.
+ */
+export const SHADOW_FADING_DB = 8;
+
+/**
+ * The margin kept so the estimated level holds in RELIABLE_SHARE (90%) of places, the share the
+ * map asks of measured readings to call a cell "signal": 1.2816, the standard normal 90th
+ * percentile, times SHADOW_FADING_DB.
+ */
+export const FADE_MARGIN_DB = 1.2816 * SHADOW_FADING_DB;
+
+/** The sector pattern's parameters for IMT base stations, from ITU-R M.2292 (Table 2). */
+const KP = 0.7;
+const KH = 0.7;
+const KV = 0.3;
+
+/** The pattern's 3 dB width in elevation, from its gain and width across: ITU-R F.1336, equation (3a). */
+const ELEVATION_WIDTH_DEG = (31_000 * 10 ** (-0.1 * SECTOR_GAIN_DBI)) / SECTOR_WIDTH_DEG;
+
+/** The pattern's floor relative to its maximum: ITU-R F.1336, equation (2b1). */
+const FLOOR_DB = -12 + 10 * Math.log10(1 + 8 * KP) - 15 * Math.log10(180 / ELEVATION_WIDTH_DEG);
+
+/** The pattern's relative gain in azimuth, [x] 3 dB widths off its axis: ITU-R F.1336, equation (2b2). */
+function azimuthDb(x) {
+  return Math.max(FLOOR_DB, x <= 0.5 ? -12 * x * x : -12 * x ** (2 - KH) - 3 * (1 - 0.5 ** -KH));
+}
+
+/** How much of the elevation pattern applies SECTOR_OFFSET_DEG off the axis: ITU-R F.1336, equation (2a2). */
+const COMPRESSION = (azimuthDb(SECTOR_OFFSET_DEG / SECTOR_WIDTH_DEG) - azimuthDb(180 / SECTOR_WIDTH_DEG)) /
+  (azimuthDb(0) - azimuthDb(180 / SECTOR_WIDTH_DEG));
+
+/** The terms of the pattern's relative gain in elevation: ITU-R F.1336, equation (2b3). */
+const ELEVATION_KNEE = Math.sqrt(1 - 0.36 * KV);
+const INCLINE = 10 * Math.log10(((180 / ELEVATION_WIDTH_DEG) ** 1.5 * (4 ** -1.5 + KV)) / (1 + 8 * KP)) /
+  Math.log10(22.5 / ELEVATION_WIDTH_DEG);
+const ELEVATION_STEP = 12 - INCLINE * Math.log10(4) - 10 * Math.log10(4 ** -1.5 + KV);
+
+/** The pattern's relative gain in elevation, [x] 3 dB widths off its axis: ITU-R F.1336, equation (2b3). */
+function elevationDb(x) {
+  if (x < ELEVATION_KNEE) return -12 * x * x;
+  if (x < 4) return -12 + 10 * Math.log10(x ** -1.5 + KV);
+  if (x < 90 / ELEVATION_WIDTH_DEG) return -ELEVATION_STEP - INCLINE * Math.log10(x);
+  return FLOOR_DB;
+}
+
+/**
+ * The gain in dB, relative to the main beam, of a sector antenna toward a phone [elevation]
+ * degrees above the horizontal at the antenna (negative below it) and SECTOR_OFFSET_DEG off its
+ * axis: the peak side-lobe pattern of ITU-R F.1336 (recommends 3.1.1), tilted down TILT_DEG
+ * electrically (recommends 2.5).
+ */
+export function sectorGainDb(elevation) {
+  const above = elevation + TILT_DEG;
+  const tilted = (90 * above) / (above >= 0 ? 90 + TILT_DEG : 90 - TILT_DEG);
+  return azimuthDb(SECTOR_OFFSET_DEG / SECTOR_WIDTH_DEG) + COMPRESSION * elevationDb(Math.abs(tilted) / ELEVATION_WIDTH_DEG);
+}
 
 /** No site is estimated to reach farther than this, whatever the model says. */
 export const MAX_RANGE_M = 30_000;
@@ -98,15 +175,18 @@ export function diffractionDb(v) {
 }
 
 /**
- * The estimated reference signal strength in dBm at [d] metres on [mhz] behind an obstruction as
- * `terrain` gives it: free-space loss, or plane-earth loss past the distance where that is
- * greater, plus the diffraction loss of the one obstruction.
+ * The reference signal strength in dBm estimated to hold in RELIABLE_SHARE of places at [d] metres
+ * on [mhz], [elevation] degrees above the antenna (as `sectorGainDb` takes it), behind an
+ * obstruction as `terrain` gives it: the EIRP, the sector's gain toward the phone and the phone's
+ * gain, less free-space loss or plane-earth loss past the distance where that is greater, the
+ * diffraction loss of the one obstruction, the body loss and the fade margin.
  */
-export function strengthDbm(d, mhz, obstruction) {
+export function strengthDbm(d, mhz, obstruction, elevation) {
   const freeSpace = 20 * Math.log10(d) + 20 * Math.log10(mhz) - 27.55;
   const planeEarth = 40 * Math.log10(d) - 20 * Math.log10(ANTENNA_M * PHONE_M);
   const v = obstruction / Math.sqrt(299.792458 / mhz);
-  return EIRP_DBM - Math.max(freeSpace, planeEarth) - diffractionDb(v);
+  return EIRP_DBM + sectorGainDb(elevation) + PHONE_GAIN_DBI - Math.max(freeSpace, planeEarth) - diffractionDb(v) -
+    BODY_LOSS_DB - FADE_MARGIN_DB;
 }
 
 /** The Android level, 0 to 4, of an LTE reference signal of [dbm]. */
@@ -145,15 +225,19 @@ export function estimate(tile, sites, elevation) {
       });
     if (operators.length === 0) continue;
     const obstructionAt = terrain(site, elevation, Math.min(MAX_RANGE_M, fromCentre + tileRadius));
+    const antenna = elevation(site.lat, site.lng) + ANTENNA_M;
     const metresEast = Math.cos((site.lat * Math.PI) / 180) * METRES_PER_DEGREE;
     for (let i = 0; i < cells.length; i++) {
       const x = (lngs[i] - site.lng) * metresEast;
       const y = (lats[i] - site.lat) * METRES_PER_DEGREE;
       const d = Math.max(STEP_M, Math.hypot(x, y));
-      if (operators.every(({ mhz, best }) => levelOf(strengthDbm(d, mhz, -Infinity)) <= best[i])) continue;
+      // Along the main beam and unobstructed is the best a site can do.
+      if (operators.every(({ mhz, best }) => levelOf(strengthDbm(d, mhz, -Infinity, -TILT_DEG)) <= best[i])) continue;
       const obstruction = obstructionAt(x, y);
       if (obstruction === undefined) continue;
-      for (const { mhz, best } of operators) best[i] = Math.max(best[i], levelOf(strengthDbm(d, mhz, obstruction)));
+      const rise = elevation(lats[i], lngs[i]) + PHONE_M - antenna - (d * d) / (2 * EFFECTIVE_RADIUS_M);
+      const angle = (Math.atan2(rise, d) * 180) / Math.PI;
+      for (const { mhz, best } of operators) best[i] = Math.max(best[i], levelOf(strengthDbm(d, mhz, obstruction, angle)));
     }
   }
   const out = [];
