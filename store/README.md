@@ -69,6 +69,15 @@ committing.
 Two runs in a row write the same bytes. Everything the images draw is fixed: the made-up state and
 cells, the phone's size and scale, the São Paulo time zone, and Chrome's glyphs, which snap to
 whole pixels (`--disable-font-subpixel-positioning` in `store/chrome.mjs`), since with subpixel
-positioning the same text antialiases differently from run to run. The one input that changes is
-the background map: OpenFreeMap publishes new tiles about weekly, which moves pixels in `phone-2`
-to `phone-4` of both listings. A change that doesn't touch those scenes leaves them as committed.
+positioning the same text antialiases differently from run to run. Three inputs come from outside
+the repository and can change between runs, so a run after any of them changes may write images
+that differ from the committed ones:
+
+- the background map: OpenFreeMap publishes new tiles about weekly, which moves pixels in
+  `phone-2` to `phone-4` of both listings;
+- the Inter font, which `store/render.mjs` loads from Google Fonts on every run and which every
+  frame, caption and the feature graphic draw with;
+- the installed Chrome (`google-chrome-stable`, or `CHROME`), whose updates can change how it
+  rasterises.
+
+When none of them has changed, a change that doesn't touch a scene leaves its image as committed.
