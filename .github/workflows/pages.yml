@@ -5,7 +5,11 @@ on:
     branches: [main]
     paths:
       - 'map/public/**'
+      - 'map/towers.js'
       - '.github/workflows/pages.yml'
+  # Anatel updates its list of licensed stations often; the towers are rebuilt each Monday.
+  schedule:
+    - cron: '17 6 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -22,7 +26,7 @@ jobs:
   deploy:
     name: Map page to GitHub Pages
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -31,7 +35,23 @@ jobs:
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
-      # Only the page itself is published, not the local server, the fixtures or the tests.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: functions/package.json
+
+      # The towers: Anatel's licensed mobile base stations (open data), one file per map tile.
+      - name: Build the tower files
+        working-directory: map
+        # bash -o pipefail, so a failed unzip fails the step.
+        shell: bash
+        run: |
+          npm ci
+          curl -fsSL --retry 3 -o estacoes_smp.zip \
+            https://www.anatel.gov.br/dadosabertos/paineis_de_dados/outorga_e_licenciamento/estacoes_smp.zip
+          unzip -p estacoes_smp.zip | node towers.js public/towers
+          rm estacoes_smp.zip
+
+      # Only the page and the tower files are published, not the local server, the fixtures or the tests.
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: map/public
