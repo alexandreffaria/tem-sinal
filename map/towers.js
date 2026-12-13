@@ -16,6 +16,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { createGunzip } from "node:zlib";
 import * as h3 from "h3-js";
+import { unlistedName } from "./public/describe.js";
 import { TILE_RESOLUTION } from "./public/tiles.js";
 
 /** Anatel's company names as the map names carriers; any other is shown as Anatel writes it. */
@@ -160,7 +161,8 @@ export function anatel() {
 /**
  * Collects OpenCelliD's lines (radio,mcc,net,area,cell,unit,lon,lat,...) outside Brazil into
  * sites, one per hexagon at SITE_RESOLUTION, with each operator's generations there. An operator
- * is named by [names] (from `networkNames`), or by its code when Wikipedia doesn't list it.
+ * is named by [names] (from `networkNames`), or by `unlistedName` when Wikipedia doesn't list it,
+ * as the map names its measured cells.
  * OpenCelliD doesn't know a cell's band, so its sites list none.
  */
 export function opencellid(names) {
@@ -181,7 +183,7 @@ export function opencellid(names) {
       const latitude = Number.parseFloat(lat);
       if (!(Math.abs(latitude) <= 90 && Math.abs(lng) <= 180)) return false;
       const code = `${mcc}-${Number(net)}`;
-      const key = `${h3.latLngToCell(latitude, lng, SITE_RESOLUTION)}\t${byCode.get(code) ?? `Operadora ${code}`}`;
+      const key = `${h3.latLngToCell(latitude, lng, SITE_RESOLUTION)}\t${byCode.get(code) ?? unlistedName(mcc + net)}`;
       found.set(key, (found.get(key) ?? 0) | (1 << generation));
       return true;
     },
