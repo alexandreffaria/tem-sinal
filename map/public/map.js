@@ -418,7 +418,7 @@ map.on("load", async () => {
     paint: { "line-color": byShade, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 3, 15, 1] },
   });
   map.addSource("towers", {
-    type: "geojson", data: { type: "FeatureCollection", features: [] }, attribution: 'Torres: Anatel, <a href="https://opencellid.org">OpenCelliD</a> ' +
+    type: "geojson", data: { type: "FeatureCollection", features: [] }, attribution: 'Torres: Anatel; <a href="https://opencellid.org">OpenCelliD</a>, agrupado ' +
       '(<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>)',
   });
   map.addLayer({

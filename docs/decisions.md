@@ -62,8 +62,9 @@ The owner wants towers worldwide (#277). Outside Brazil the map's towers come fr
 full export (`cell_towers.csv.gz`, cells seen in the last 18 months), downloaded by the Pages
 workflow with the `OPENCELLID_TOKEN` secret, at most once a day (a token may download each file
 twice a day) and kept in the Actions cache. OpenCelliD's data is under CC BY-SA 4.0; the map
-credits "Torres: Anatel, OpenCelliD (CC BY-SA 4.0)". Its positions are estimated from crowd
-measurements, so `map/towers.js` groups an operator's cells into one site per H3 resolution-10
+credits "Torres: Anatel; OpenCelliD, agrupado (CC BY-SA 4.0)", saying the data was changed. The
+published tower files adapt OpenCelliD's cells, so they are under CC BY-SA 4.0 too. Its positions
+are estimated from crowd measurements, so `map/towers.js` groups an operator's cells into one site per H3 resolution-10
 hexagon (about 150 m across), at the hexagon's centre, with the generations seen there and no
 bands (OpenCelliD doesn't know them); each site says its source, and the popup says an
 OpenCelliD position is an estimate. Brazil's networks (MCC 724) are left out, so Brazil keeps
