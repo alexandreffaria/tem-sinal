@@ -123,8 +123,9 @@ test("a phone at a forest's edge facing the site gets more signal than one deep 
 
 // A made-up 4 by 4 grid of 1-degree pixels from 20° S, 10° W, in four tiles of 2 by 2, each pixel's
 // class ten times its row plus its column. The tag values that don't fit in a tag follow the
-// directory, and the tiles come last, so cutting the end off cuts the last tile.
-function geoTiffBytes({ compression = 8, pixels = 4, omit } = {}) {
+// directory, and the tiles come last, so cutting the end off cuts the last tile. The tag [omit] is
+// left out, and the tag [short] loses its last value.
+function geoTiffBytes({ compression = 8, pixels = 4, omit, short } = {}) {
   const tiles = [0, 1, 2, 3].map((t) => {
     const tile = Buffer.from([0, 1, 2, 3].slice(0, pixels).map((p) =>
       (2 * Math.floor(t / 2) + Math.floor(p / 2)) * 10 + 2 * (t % 2) + (p % 2)));
@@ -134,7 +135,7 @@ function geoTiffBytes({ compression = 8, pixels = 4, omit } = {}) {
   const tags = (start) => [[256, 3, [4]], [257, 3, [4]], [258, 3, [8]], [259, 3, [compression]], [277, 3, [1]],
     [322, 3, [2]], [323, 3, [2]], [324, 4, tiles.map((tile) => (start += tile.length) - tile.length)],
     [325, 4, tiles.map((tile) => tile.length)], [33550, 12, [1, 1, 0]], [33922, 12, [0, 0, 0, -10, -16, 0]]]
-    .filter(([tag]) => tag !== omit);
+    .filter(([tag]) => tag !== omit).map(([tag, type, list]) => [tag, type, tag === short ? list.slice(0, -1) : list]);
   const ifd = Buffer.alloc(2 + 12 * tags(0).length + 4);
   const values = tags(0).reduce((sum, [, type, list]) => sum + (list.length * size[type] > 4 ? list.length * size[type] : 0), 0);
   let end = 8 + ifd.length;
@@ -206,4 +207,11 @@ test("a GeoTIFF missing a tag it needs throws, naming the file and the tag", () 
   for (const tag of [256, 257, 323, 324, 325, 33550, 33922]) {
     withGeoTiff(geoTiffBytes({ omit: tag }), (open) => assert.throws(open, new RegExp(`cover\\.tif: no tag ${tag}$`)));
   }
+});
+
+test("a GeoTIFF with fewer tile offsets or byte counts than tiles throws, naming the file and the counts", () => {
+  withGeoTiff(geoTiffBytes({ short: 324 }), (open) =>
+    assert.throws(open, /cover\.tif: 4 tiles, but 3 offsets and 4 byte counts$/));
+  withGeoTiff(geoTiffBytes({ short: 325 }), (open) =>
+    assert.throws(open, /cover\.tif: 4 tiles, but 4 offsets and 3 byte counts$/));
 });
