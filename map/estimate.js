@@ -73,17 +73,19 @@ export const MANGROVES = 95;
 
 /**
  * The most woodland adds to the loss of a phone inside it, A_m = A1·f^α with f in MHz: ITU-R P.833
- * (section 2.1, equation (2)), from measurements among tropical trees in Rio de Janeiro. The phone
- * is taken as deep in the woodland, where the excess loss of equation (1) reaches A_m.
+ * (section 2.1, equation (2)), from measurements among tropical trees in Rio de Janeiro from 900 to
+ * 1800 MHz, so the loss at 700 MHz and below is extrapolated. The phone is taken as deep in the
+ * woodland, where the excess loss of equation (1) reaches A_m.
  */
 const WOODLAND_A1_DB = 0.18;
 const WOODLAND_ALPHA = 0.752;
 
 /**
- * The median loss of a phone among buildings [d] metres from the site on [mhz]: ITU-R P.2108
- * (section 3.2, equations (3a), (4a) and (5a)) at 50% of locations, as FADE_MARGIN_DB covers the
- * spread. The distance is held between the model's shortest path, 0.25 km, and 2 km, where equation
- * (6) caps the loss, and the frequency at the model's lowest, 0.5 GHz, or above.
+ * The median loss of a phone among buildings [d] metres from the site on [mhz]: ITU-R P.2108-1
+ * (09/2021; section 3.2, equations (3a), (4a) and (5a), numbered as in that version) at 50% of
+ * locations, as FADE_MARGIN_DB covers the spread. The distance is held between the model's shortest
+ * path, 0.25 km, and 2 km, where equation (6) caps the loss, and the frequency at the model's
+ * lowest, 0.5 GHz, or above.
  */
 function builtUpDb(d, mhz) {
   const ghz = Math.max(0.5, mhz / 1000);

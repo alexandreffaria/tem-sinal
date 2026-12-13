@@ -22,13 +22,15 @@ phone antenna, 4 dB body loss), and a fade margin so the level holds in 90% of p
 the map asks of measured readings: 1.28 times 3GPP TR 38.901's 8 dB rural shadow fading. A clutter
 loss at the phone comes from the land cover at the centre of its cell, read from ESA WorldCover
 2021 (v200, 10 m, 3° GeoTIFF tiles on the Registry of Open Data on AWS, `esa-worldcover`; CC BY 4.0,
-credited "ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed
-by ESA WorldCover consortium"): tree cover and mangroves cost ITU-R P.833's maximum woodland loss,
-A_m = 0.18·f^0.752 dB (f in MHz, measured among tropical trees in Rio de Janeiro; 25 dB at 700 MHz),
-the phone taken as deep in the trees; built-up land costs ITU-R P.2108's median terrestrial clutter
-loss (section 3.2, 18 to 23 dB at 700 MHz from 0.25 to 2 km); every other class is open land and
-costs nothing. Against measured cells, all within 5 km of a tower, it still says signal in every cell
-measured emergency-only (#332); the clutter loss brought its level, where both have LTE signal, from
+credited, as ESA asks, "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data
+(2021) processed by ESA WorldCover consortium"): tree cover and mangroves cost ITU-R P.833's maximum
+woodland loss, A_m = 0.18·f^0.752 dB (f in MHz, measured among tropical trees in Rio de Janeiro from
+900 to 1800 MHz, so the loss at 700 MHz and below, 25 dB at 700 MHz, is extrapolated), the phone
+taken as deep in the trees; built-up land costs the median terrestrial clutter loss of ITU-R
+P.2108-1 (09/2021), section 3.2, equations (3a), (4a), (5a) and (6), the version those numbers come
+from, since P.2108-2 (11/2026) replaced it (18 to 23 dB at 700 MHz from 0.25 to 2 km); every other
+class is open land and costs nothing. Against measured cells, all within 5 km of a tower, it still
+says signal in every cell measured emergency-only (#332); the clutter loss brought its level, where both have LTE signal, from
 1.2 levels too high on average to within 0.1 of the measured one (#348). Each operator counts on the lowest band it licenses at a site, out to 30 km. It writes one
 file per map tile of the cells with an estimated level, never mixed with measured cells. It is
 still a guess: where the map shows it, it is off by default, labelled "estimativa", and drawn
