@@ -5,6 +5,29 @@ Issue numbers here written before the move to tem-sinal are the archive's,
 
 Settled decisions, newest first. Each links the president card it came from (`decisions/`).
 
+## 2026-12-13: The map page saves areas for use offline
+
+To check signal on the trail without a connection, the website works offline rather than the app
+getting a map of its own. The page is an installable web app (a manifest and a service worker);
+once visited, the page, its scripts and the MapLibre and h3-js libraries load offline. "Salvar
+esta área" keeps, for the view and only on a tap, the base map (style, TileJSON, sprites, the
+Latin glyphs and the vector tiles from the view's zoom to 14, which draw the deeper zooms), the
+measured tiles, the whole overview and the towers, in a Cache Storage cache per area. The page
+shows an estimate before saving and the progress while saving, asks for persistent storage, lists
+the saved areas with a delete button each, and says the browser can clear them if the phone runs
+low on space. With no connection the service worker answers from the saved copies, so the map,
+its cells, its towers and "Sinal mais perto" work from what was saved. Only public data is saved.
+
+OpenFreeMap's terms (openfreemap.org/tos, read 2026-12-13) forbid collecting its data in
+automated ways except offline downloads in an app that lets users download areas, each download
+at most 3,000 tiles and 50 MB, made with at most 4 parallel requests, with a unique User-Agent
+identifying the app; larger areas are several downloads, each started by the user. The page
+refuses a view whose base-map files pass 3,000 (it asks to zoom in), stops and deletes an area
+that passes 50 MB in all, and fetches 4 files at a time. A page can't set its User-Agent; its
+requests carry the site's address as their Origin and Referer instead.
+
+Issue #288. Card: `20261213of3m` (choice: web-offline).
+
 ## 2026-12-13: Towers outside Brazil come from OpenCelliD
 
 The owner wants towers worldwide (#277). Outside Brazil the map's towers come from OpenCelliD's

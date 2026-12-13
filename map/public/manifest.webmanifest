@@ -1,0 +1,12 @@
+{
+  "name": "Com Sinal",
+  "short_name": "Com Sinal",
+  "description": "Onde cada operadora tem sinal. Where each carrier has signal.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e8e8e8",
+  "theme_color": "#2c7bb6",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

@@ -4,16 +4,19 @@
 // maplibregl and h3 are the globals of the scripts index.html loads.
 import { coarseShade, shade } from "./label.js";
 import { VERDICTS, carrierLines, carrierName, measuredWhen } from "./describe.js";
-import { TILE_RESOLUTION, TILE_ZOOM, overviewResolution, tilesInView } from "./tiles.js";
+import { OVERVIEW_RESOLUTIONS, TILE_RESOLUTION, TILE_ZOOM, overviewResolution, tilesInView } from "./tiles.js";
 import { tileLoader } from "./loader.js";
 import { siteKey, towerFeatures, towerLines } from "./towers.js";
 import { nearest, nearestLines } from "./nearest.js";
+import { GLYPH_RANGES, MAX_FILES, TILE_BYTES, saveArea, savedAreas, tileCount, tileRanges, tileUrls } from "./offline.js";
 
 const BUCKET = "cellsignalmapper-a9da1.firebasestorage.app";
 /** Served by `node serve.js` with the fixtures when the page runs on this machine. */
 const STORAGE = ["localhost", "127.0.0.1"].includes(location.hostname)
   ? location.origin
   : "https://firebasestorage.googleapis.com";
+/** OpenFreeMap: free, no key, no limit on map views, commercial use allowed, attribution kept. */
+const STYLE = "https://tiles.openfreemap.org/styles/liberty";
 
 const css = getComputedStyle(document.documentElement);
 const colour = (name) => css.getPropertyValue(`--${name}`).trim();
@@ -24,10 +27,18 @@ const status = document.getElementById("status");
 const showTowers = document.getElementById("towers");
 const nearestButton = document.getElementById("nearest");
 const nearestResult = document.getElementById("nearest-result");
+const saveButton = document.getElementById("save");
+const saveResult = document.getElementById("save-result");
+const saved = document.getElementById("saved");
+
+navigator.serviceWorker?.register("sw.js", { type: "module" });
+
+/** The URL of the published file at [path]. */
+const publicUrl = (path) => `${STORAGE}/v0/b/${BUCKET}/o/${encodeURIComponent(path)}?alt=media`;
 
 /** The published file at [path]; one not published (404) is an empty array. */
 async function fetchPublic(path) {
-  const response = await fetch(`${STORAGE}/v0/b/${BUCKET}/o/${encodeURIComponent(path)}?alt=media`);
+  const response = await fetch(publicUrl(path));
   if (response.status === 404) return [];
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
   return response.json();
@@ -45,13 +56,14 @@ const towers = tileLoader(async (tile) => {
   return response.json();
 }, siteKey);
 
-/** The tiles that cover the map's current view. */
-function viewTiles(map) {
+/** The map's current view, in degrees. */
+function viewBounds(map) {
   const b = map.getBounds();
-  return tilesInView(h3, {
-    west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth(),
-  });
+  return { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() };
 }
+
+/** The tiles that cover the map's current view. */
+const viewTiles = (map) => tilesInView(h3, viewBounds(map));
 
 /** The overview resolution the map shows now, or null when it shows the tiles. */
 const coarse = (map) => overviewResolution(map.getZoom());
@@ -222,6 +234,83 @@ async function showNearest(map) {
   }
 }
 
+/** "4,2 MB". */
+const megabytes = (bytes) => `${Math.max(0.1, bytes / 2 ** 20).toFixed(1).replace(".", ",")} MB`;
+
+/** The base map's files besides its tiles: the style, its TileJSON, its sprites and the glyphs its labels use. */
+function baseMapFiles(map) {
+  const style = map.getStyle();
+  const fonts = new Set(style.layers.map((layer) => layer.layout?.["text-font"]?.join(",")).filter(Boolean));
+  return [
+    STYLE, style.sources.openmaptiles.url,
+    ...["", "@2x"].flatMap((scale) => [`${style.sprite}${scale}.json`, `${style.sprite}${scale}.png`]),
+    ...[...fonts].flatMap((font) => GLYPH_RANGES.map((range) => style.glyphs.replace("{fontstack}", font).replace("{range}", range))),
+  ];
+}
+
+/** Whether an area is being saved. */
+let saving = false;
+
+/** Says what saving the view would take, or that it is too large to save. */
+function updateSave(map) {
+  if (saving) return;
+  const tiles = tileCount(tileRanges(viewBounds(map), map.getZoom()));
+  saveButton.disabled = tiles + baseMapFiles(map).length > MAX_FILES;
+  saveResult.textContent = saveButton.disabled
+    ? "Aproxime o mapa para salvar a área. · Zoom in to save the area."
+    : `Esta área: cerca de ${megabytes(tiles * TILE_BYTES)}. · This area: about ${megabytes(tiles * TILE_BYTES)}.`;
+}
+
+/**
+ * Keeps the view for use with no connection: the base map from its zoom on, its measured tiles
+ * and towers, and the overview.
+ */
+async function save(map) {
+  saving = true;
+  saveButton.disabled = true;
+  navigator.storage.persist();
+  const view = viewTiles(map);
+  const urls = [
+    ...baseMapFiles(map),
+    ...tileUrls(map.getSource("openmaptiles").tiles[0], tileRanges(viewBounds(map), map.getZoom())),
+    ...view.map((tile) => publicUrl(`tiles/${tile}.json`)),
+    ...OVERVIEW_RESOLUTIONS.map((resolution) => publicUrl(`overview/${resolution}.json`)),
+    ...view.map((tile) => new URL(`towers/${tile}.json`, location.href).href),
+  ];
+  try {
+    await saveArea(caches, fetch, urls, { savedAt: new Date().toISOString(), view: location.hash }, (share) => {
+      saveResult.textContent = `Salvando… ${Math.round(share * 100)}% · Saving…`;
+    });
+    saveResult.textContent = "Área salva. · Area saved.";
+  } catch (error) {
+    saveResult.textContent = error instanceof RangeError
+      ? "Área grande demais: aproxime o mapa. · Too large an area: zoom in."
+      : "Não foi possível salvar a área. Tente de novo. · Couldn't save the area. Try again.";
+  } finally {
+    saving = false;
+    saveButton.disabled = false;
+    listSaved();
+  }
+}
+
+/** Lists the saved areas, each with a link to it and a button that deletes it. */
+async function listSaved() {
+  const areas = await savedAreas(caches);
+  saved.hidden = areas.length === 0;
+  saved.querySelector("ul").replaceChildren(...areas.map((area) => {
+    const item = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = area.view;
+    link.textContent = `${new Date(area.savedAt).toLocaleDateString("pt-BR")} · ${megabytes(area.bytes)}`;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Apagar · Delete";
+    remove.addEventListener("click", () => caches.delete(area.name).then(listSaved));
+    item.append(link, remove);
+    return item;
+  }));
+}
+
 /** The operators at [site], the chosen carrier first, and where the site comes from. */
 function towerPopup(site) {
   const root = document.createElement("div");
@@ -263,8 +352,7 @@ function popup(cell) {
 
 const map = new maplibregl.Map({
   container: "map",
-  // OpenFreeMap: free, no key, no limit on map views, commercial use allowed, attribution kept.
-  style: "https://tiles.openfreemap.org/styles/liberty",
+  style: STYLE,
   center: [-51.9, -14.2],
   zoom: 3.5,
   hash: true,
@@ -325,12 +413,18 @@ map.on("load", async () => {
     map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
     map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
   }
-  map.on("moveend", () => load(map));
+  map.on("moveend", () => {
+    load(map);
+    updateSave(map);
+  });
   select.addEventListener("change", () => {
     render(map);
     explain(map, tilesShown(map));
   });
   showTowers.addEventListener("change", () => load(map));
   nearestButton.addEventListener("click", () => showNearest(map));
+  saveButton.addEventListener("click", () => save(map));
   load(map);
+  updateSave(map);
+  listSaved();
 });
