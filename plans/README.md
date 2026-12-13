@@ -173,8 +173,9 @@ check, never `--admin`. Branch protection on `main` requires a pull request and 
 and refuses force pushes and deletion. It doesn't bind the owner's account, which every session
 and president's Sync act as, so `--admin` would get past it.
 
-**A merge to `main` publishes a release** (`.github/workflows/release.yml`, except for changes
-that only touch docs, plans, decision cards, `functions/`, `map/`, `store/` (the Play Store assets) and the Firebase files): a GitHub Release tagged
+**A merge to `main` that changes the app publishes a release** (`.github/workflows/release.yml`,
+for changes to `app/`, `gradle/`, the Gradle build and settings files, `gradle.properties`,
+`gradlew` or the workflow itself; nothing else releases): a GitHub Release tagged
 `v<versionCode>` with the signed APK and AAB attached. Merge one pull request at a time and wait
 for its `Release` run (`gh run list --workflow release.yml --branch main`) before the next. If the
 release fails because of the change, fix forward or revert in a new pull request. A release that
