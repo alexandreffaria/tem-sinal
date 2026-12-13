@@ -17,18 +17,20 @@ export function towerFeatures(sites, carrier) {
 
 /**
  * The carrier menu's choices, as [value, name] pairs by name: each measured PLMN in [plmns], named
- * by [carrierName] in PLMN order, then each operator of [sites] that no measured carrier is named
- * as, with its name as the value, so a carrier with towers and no measured cells can be chosen.
+ * by [carrierName] in PLMN order, then each operator of [sites] (the sites in view) that no
+ * measured carrier is named as, with its name as the value, so a carrier with towers and no
+ * measured cells can be chosen. [kept], the value chosen now or null, is offered too, so a chosen
+ * carrier with only towers stays chosen when its towers leave the view.
  */
-export function carrierChoices(plmns, sites, carrierName) {
+export function carrierChoices(plmns, sites, carrierName, kept) {
   const choices = new Map([...plmns].sort().map((plmn) => [plmn, carrierName(plmn)]));
   const named = new Set(choices.values());
-  for (const site of sites) {
-    for (const { name } of site.operators) {
-      if (!named.has(name)) choices.set(name, name);
-      named.add(name);
-    }
-  }
+  const offer = (name) => {
+    if (!named.has(name)) choices.set(name, name);
+    named.add(name);
+  };
+  for (const site of sites) for (const { name } of site.operators) offer(name);
+  if (kept !== null && !choices.has(kept)) offer(kept);
   return [...choices].sort(([, a], [, b]) => a.localeCompare(b));
 }
 
