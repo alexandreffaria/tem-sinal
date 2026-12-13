@@ -50,6 +50,12 @@ const WIKITEXT = [
   "| 724 || 05 || Claro || [[Claro (mobile phone network)|Claro]] || Operational || LTE 700 ||",
   "|-",
   "| 724 || 32 || [[Algar Telecom]] || Algar Telecom S.A. || Operational || LTE 700 ||",
+  "|-",
+  "| 724 || 28 || No name ||  || Operational || Unknown ||",
+  "|-",
+  "| 724 || 99 || Local ||  || Operational || Unknown ||",
+  "|-",
+  "| 724 || 98 || UNKNOWN || Made-up Telecom S.A. || Operational || Unknown ||",
   "|}",
   "==== [[Chile]] – CL ====",
   "|-",
@@ -66,6 +72,8 @@ const WIKITEXT = [
   "| 722 || 34 || || [https://example.com/ Telecom Personal S.A.] || Operational || Unknown ||",
   "|-",
   "| 722 || 310 || Claro || AMX Argentina S.A. || Operational || Unknown ||",
+  "|-",
+  "| 722 || 71 || test || test || Operational || Unknown ||",
   "|}",
   "==== [[French Antilles]] ([[France]]) – BL/GF/GP/MF/MQ ====",
   "|-",
@@ -93,8 +101,9 @@ test("a quoted field may hold the separator", () => {
 });
 
 test("networks are named by PLMN, by brand or else operator, with the country where a name repeats, but not in Brazil", () => {
+  // Placeholders aren't names: 72428, 72499 and 72271 have no other, so they are left out.
   assert.deepEqual(Object.fromEntries(networkNames(WIKITEXT)), {
-    "72405": "Claro", "72432": "Algar",
+    "72405": "Claro", "72432": "Algar", "72498": "Made-up Telecom S.A.",
     "73001": "Entel", "73003": "Claro (Chile)", "730003": "Other",
     "72234": "Telecom Personal S.A.", "722310": "Claro (Argentina)",
     "34001": "Claro (French Antilles)",
@@ -106,7 +115,7 @@ test("rows become one site per position, per tile, with each operator's generati
   try {
     const towers = join(out, "towers");
     const log = build(out);
-    assert.equal(log.trim(), `Wikipedia: 8 networks\nAnatel: 6 rows, 1 skipped\n2 sites in ${towers}, 0 MB`);
+    assert.equal(log.trim(), `Wikipedia: 9 networks\nAnatel: 6 rows, 1 skipped\n2 sites in ${towers}, 0 MB`);
 
     const tile = h3.latLngToCell(-15.12345, -47.54321, TILE_RESOLUTION);
     assert.deepEqual(readdirSync(towers).sort(), [`${tile}.json`, `${h3.latLngToCell(-25.5, -50.25, TILE_RESOLUTION)}.json`].sort());

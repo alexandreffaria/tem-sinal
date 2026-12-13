@@ -72,6 +72,12 @@ const plain = (text) => text
   .replace(/\[\[(?:[^|\]]*\|)?([^\]]*)\]\]/g, "$1").replace(/\[https?:\/\/\S+ ([^\]]*)\]/g, "$1")
   .replace(/'{2,}/g, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 
+/** The name in a wikitext table cell, or "" for a placeholder the tables use ("No name", "Local", "test", "Unknown"). */
+const named = (cell) => {
+  const text = plain(cell);
+  return /^(no name|local|test|unknown)$/i.test(text) ? "" : text;
+};
+
 /** The name Anatel's sites give the Brazilian network Wikipedia calls [name] ("Algar Telecom" is "Algar"). */
 const anatelName = (name) =>
   Object.values(OPERATORS).find((operator) => name.split(" ")[0].toLowerCase() === operator.toLowerCase()) ?? name;
@@ -90,7 +96,8 @@ function countryName(code, fallback) {
 /**
  * Network names by PLMN (MCC and MNC as written: "72406", "310410"), from Wikipedia's MCC/MNC
  * tables, their country headings ("==== [[Chile]] – CL ====") and rows ("| MCC || MNC || Brand ||
- * Operator || ..."): the brand, or the operator when there is none; the first row of a PLMN wins.
+ * Operator || ..."): the brand, or the operator when there is none; a PLMN with only placeholders
+ * is left out. The first row of a PLMN wins.
  * Brazil's networks have the names Anatel's sites have. A name that networks of more than one
  * country have is followed by the country, except in Brazil ("Claro", "Claro (Chile)").
  */
@@ -103,7 +110,7 @@ export function networkNames(wikitext) {
     const row = /^\|\s*(\d{3})\s*\|\|\s*(\d{2,3})\s*\|\|(.*)$/.exec(line);
     if (!row) continue;
     const [brand = "", operator = ""] = row[3].split("||");
-    const name = plain(brand) || plain(operator);
+    const name = named(brand) || named(operator);
     const brazil = row[1] === BRAZIL_MCC;
     const plmn = row[1] + row[2];
     if (name && !rows.has(plmn)) rows.set(plmn, { name: brazil ? anatelName(name) : name, country, brazil });
