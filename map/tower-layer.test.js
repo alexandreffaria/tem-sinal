@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { siteKey, towerFeatures, towerLines } from "./public/towers.js";
+import { carrierChoices, siteKey, towerFeatures, towerLines } from "./public/towers.js";
 
 // Made-up sites.
 const shared = {
@@ -26,4 +26,14 @@ test("a tower lists the chosen carrier first, with its generations in words", ()
     { name: "Claro", generations: "3G e 4G" },
   ]);
   assert.deepEqual(towerLines(timOnly, "Vivo"), [{ name: "TIM", generations: "4G" }]);
+});
+
+test("a carrier with towers and no measured cells is a choice, by its name, and shows its towers", () => {
+  const names = { 72402: "TIM", 72405: "Claro" };
+  const name = (plmn) => names[plmn];
+  assert.deepEqual(carrierChoices(["72405", "72402"], [shared, timOnly], name), [
+    ["72405", "Claro"], ["72402", "TIM"], ["Vivo", "Vivo"],
+  ]);
+  assert.deepEqual(towerFeatures([shared, timOnly], "Vivo").features.map((f) => f.properties.key), [siteKey(shared)]);
+  assert.deepEqual(carrierChoices([], [timOnly], name), [["TIM", "TIM"]]);
 });
