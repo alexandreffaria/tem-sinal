@@ -109,12 +109,14 @@ function setStatus(text) {
 /** Whether the person has chosen a carrier from the menu. */
 let picked = false;
 
-function updateCarriers() {
+/** Fills the carrier menu: every measured carrier loaded, and the operators of the towers in view. */
+function updateCarriers(map) {
   const seen = new Set();
   for (const cell of [...cells.values(), ...overview.cells.values()]) for (const plmn of Object.keys(cell.carriers)) seen.add(plmn);
-  const choices = carrierChoices(seen, towers.cells.values(), carrierName);
-  if (choices.length === 0) return;
   const current = select.disabled ? null : select.value;
+  const sites = tilesShown(map).flatMap((tile) => towers.tiles.get(tile) ?? []);
+  const choices = carrierChoices(seen, sites, carrierName, picked ? current : null);
+  if (choices.length === 0) return;
   select.replaceChildren(...choices.map(([value, name]) => new Option(name, value)));
   select.value = carrierChoice(choices, seen, current, picked);
   select.disabled = false;
@@ -185,7 +187,7 @@ async function load(map) {
   // Towers load on their own: a tower file that fails leaves the measurements' status alone.
   if (showTowers.checked) {
     towers.load(view).then(() => {
-      updateCarriers();
+      updateCarriers(map);
       render(map);
     });
   }
@@ -195,7 +197,7 @@ async function load(map) {
   const outcomes = await loaded;
   const latest = outcomes.every((outcome) => outcome.latest);
   const failed = outcomes.some((outcome) => outcome.failed);
-  updateCarriers();
+  updateCarriers(map);
   render(map);
   if (!latest) return;
   if (failed) {
@@ -241,7 +243,7 @@ async function showNearest(map) {
   try {
     const here = await position();
     const { failed } = await loadTiles(h3.gridDisk(h3.latLngToCell(here.lat, here.lng, TILE_RESOLUTION), 1));
-    updateCarriers();
+    updateCarriers(map);
     const found = nearest(cells.values(), select.value, here, h3.cellToLatLng);
     const lines = nearestLines(found, here);
     if (failed) lines.push("Sem conexão: só com o que já foi carregado");
