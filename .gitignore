@@ -18,3 +18,6 @@ local.properties
 play-account.json
 *.aab
 *.log
+
+# Built by the Pages workflow from Anatel's data, never committed.
+/map/public/towers/

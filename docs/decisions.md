@@ -5,6 +5,16 @@ Issue numbers here written before the move to tem-sinal are the archive's,
 
 Settled decisions, newest first. Each links the president card it came from (`decisions/`).
 
+## 2026-12-13: The map's towers come from Anatel's licensed stations
+
+The map's towers are Anatel's licensed mobile base stations (SMP), from its open data
+(`estacoes_smp.zip` on anatel.gov.br/dadosabertos, linked from dados.gov.br "Estações
+Licenciadas"), published under Brazil's open data policy (Decreto 8.777/2016); the dataset's
+exact license wasn't found on dados.gov.br, so the map credits Anatel. `map/towers.js` keeps only
+each site's position (to about a metre), operators, generations and bands, one site per position,
+and writes one file per map tile. The Pages workflow builds them on each deploy and every Monday;
+no Anatel data is committed. A tower means a licensed station, not coverage.
+
 ## 2026-12-13: The app asks for the battery exemption through the settings screen
 
 With the screen off on battery, logging only kept going once the phone exempted the app from
