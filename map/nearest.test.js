@@ -16,19 +16,20 @@ test("a degree of latitude is about 111 km", () => {
 });
 
 test("directions are one of 8", () => {
-  assert.equal(direction(here, { lat: -19.9, lng: -45 }), "norte");
-  assert.equal(direction(here, { lat: -19.9, lng: -44.9 }), "nordeste");
-  assert.equal(direction(here, { lat: -20, lng: -44.9 }), "leste");
-  assert.equal(direction(here, { lat: -20.1, lng: -45.1 }), "sudoeste");
-  assert.equal(direction(here, { lat: -20, lng: -45.1 }), "oeste");
+  assert.deepEqual(direction(here, { lat: -19.9, lng: -45 }), { pt: "norte", en: "north" });
+  assert.deepEqual(direction(here, { lat: -19.9, lng: -44.9 }), { pt: "nordeste", en: "northeast" });
+  assert.deepEqual(direction(here, { lat: -20, lng: -44.9 }), { pt: "leste", en: "east" });
+  assert.deepEqual(direction(here, { lat: -20.1, lng: -45.1 }), { pt: "sudoeste", en: "southwest" });
+  assert.deepEqual(direction(here, { lat: -20, lng: -45.1 }), { pt: "oeste", en: "west" });
 });
 
 test("distances read as metres or kilometres", () => {
-  assert.equal(metresText(3), "10 m");
-  assert.equal(metresText(347), "350 m");
-  assert.equal(metresText(994), "990 m");
-  assert.equal(metresText(999), "1,0 km");
-  assert.equal(metresText(1234), "1,2 km");
+  assert.equal(metresText(3, ","), "10 m");
+  assert.equal(metresText(347, ","), "350 m");
+  assert.equal(metresText(994, ","), "990 m");
+  assert.equal(metresText(999, ","), "1,0 km");
+  assert.equal(metresText(1234, ","), "1,2 km");
+  assert.equal(metresText(1234, "."), "1.2 km");
 });
 
 test("finds the nearest signal and the nearest emergency, for the chosen carrier only", () => {
@@ -40,22 +41,28 @@ test("finds the nearest signal and the nearest emergency, for the chosen carrier
   ];
   const found = nearest(cells, "A", here, centre);
   assert.deepEqual([found.signal.lat, found.emergency.lat], [-20.02, -20.01]);
-  assert.deepEqual(nearestLines(found, here), ["Sinal a 2,2 km para sul", "Só emergência a 1,1 km para sul"]);
+  assert.deepEqual(nearestLines(found, here), [
+    { pt: "Sinal a 2,2 km para sul", en: "Signal 2.2 km to the south" },
+    { pt: "Só emergência a 1,1 km para sul", en: "Emergency calls only 1.1 km to the south" },
+  ]);
 });
 
 test("emergency calls aren't mentioned when signal is as near", () => {
   const found = nearest([cell(-20, -45.001, { A: SIGNAL })], "A", here, centre);
-  assert.deepEqual(nearestLines(found, here), ["Sinal a 100 m para oeste"]);
+  assert.deepEqual(nearestLines(found, here), [{ pt: "Sinal a 100 m para oeste", en: "Signal 100 m to the west" }]);
 });
 
 test("a cell where you are is here", () => {
   const found = nearest([cell(-20.0001, -45, { A: SIGNAL })], "A", here, centre);
-  assert.deepEqual(nearestLines(found, here), ["Sinal aqui"]);
+  assert.deepEqual(nearestLines(found, here), [{ pt: "Sinal aqui", en: "Signal here" }]);
 });
 
 test("only emergency calls, or nothing, near", () => {
   const onlyEmergency = nearest([cell(-20.01, -45, { A: EMERGENCY })], "A", here, centre);
-  assert.deepEqual(nearestLines(onlyEmergency, here), ["Nenhum sinal medido perto daqui", "Só emergência a 1,1 km para sul"]);
+  assert.deepEqual(nearestLines(onlyEmergency, here), [
+    { pt: "Nenhum sinal medido perto daqui", en: "No signal measured near here" },
+    { pt: "Só emergência a 1,1 km para sul", en: "Emergency calls only 1.1 km to the south" },
+  ]);
   const nothing = nearest([cell(-20.01, -45, { A: NONE, B: SIGNAL })], "A", here, centre);
-  assert.deepEqual(nearestLines(nothing, here), ["Nenhum sinal medido perto daqui"]);
+  assert.deepEqual(nearestLines(nothing, here), [{ pt: "Nenhum sinal medido perto daqui", en: "No signal measured near here" }]);
 });
