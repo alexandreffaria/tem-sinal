@@ -291,15 +291,17 @@ async function save(map) {
   saveButton.disabled = true;
   navigator.storage.persist();
   const view = viewTiles(map);
-  const urls = [
+  const baseMap = [
     ...baseMapFiles(map),
     ...tileUrls(map.getSource("openmaptiles").tiles[0], tileRanges(viewBounds(map), map.getZoom())),
+  ];
+  const own = [
     ...view.map((tile) => publicUrl(`tiles/${tile}.json`)),
     ...OVERVIEW_RESOLUTIONS.map((resolution) => publicUrl(`overview/${resolution}.json`)),
     ...view.map((tile) => new URL(`towers/${tile}.json`, location.href).href),
   ];
   try {
-    await saveArea(caches, fetch, urls, { savedAt: new Date().toISOString(), view: location.hash }, (share) => {
+    await saveArea(caches, fetch, baseMap, own, { savedAt: new Date().toISOString(), view: location.hash }, (share) => {
       saveResult.textContent = `Salvando… ${Math.round(share * 100)}% · Saving…`;
     });
     saveResult.textContent = "Área salva. · Area saved.";
