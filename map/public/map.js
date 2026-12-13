@@ -41,7 +41,15 @@ function openPanel(open) {
 }
 foldButton.addEventListener("click", () => openPanel(!panel.classList.contains("open")));
 
-navigator.serviceWorker?.register("sw.js", { type: "module" });
+// Saved areas open with no connection only through the service worker, a module script, and the
+// Cache API; where either is missing or the worker can't register, the page offers no saving.
+if ("caches" in window && navigator.serviceWorker) {
+  navigator.serviceWorker.register("sw.js", { type: "module" }).then(() => {
+    saveButton.hidden = false;
+    saveResult.hidden = false;
+    listSaved();
+  }, () => {});
+}
 
 /** The URL of the published file at [path]. */
 const publicUrl = (path) => `${STORAGE}/v0/b/${BUCKET}/o/${encodeURIComponent(path)}?alt=media`;
@@ -466,5 +474,4 @@ map.on("load", async () => {
   saveButton.addEventListener("click", () => save(map));
   load(map);
   updateSave(map);
-  listSaved();
 });
