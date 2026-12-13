@@ -246,8 +246,11 @@ async function showNearest(map) {
     updateCarriers(map);
     const found = nearest(cells.values(), select.value, here, h3.cellToLatLng);
     const lines = nearestLines(found, here);
-    if (failed) lines.push("Sem conexão: só com o que já foi carregado");
-    nearestResult.textContent = `${lines.join(". ")}.`;
+    if (failed) lines.push({ pt: "Sem conexão: só com o que já foi carregado", en: "No connection: only what was already loaded" });
+    nearestResult.replaceChildren(...lines.flatMap((line, i) => {
+      const text = bilingual({ pt: `${line.pt}.`, en: `${line.en}.` });
+      return i ? [" ", text] : [text];
+    }));
     const ways = [{ type: "Feature", properties: { colour: "#1a1a1a" }, geometry: { type: "Point", coordinates: [here.lng, here.lat] } }];
     if (found.emergency) ways.push(...way(here, found.emergency, "emergency"));
     if (found.signal) ways.push(...way(here, found.signal, "signal-3"));
@@ -368,9 +371,12 @@ function towerPopup(site) {
   }
   const note = document.createElement("p");
   note.className = "when";
-  note.textContent = site.source === "OpenCelliD"
-    ? "Posição estimada pelo OpenCelliD a partir de medições; pode estar a centenas de metros. Não indica cobertura."
-    : "Torre licenciada pela Anatel. Não indica cobertura.";
+  note.append(bilingual(site.source === "OpenCelliD"
+    ? {
+      pt: "Posição estimada pelo OpenCelliD a partir de medições; pode estar a centenas de metros. Não indica cobertura.",
+      en: "Position estimated by OpenCelliD from measurements; it may be hundreds of metres off. Doesn't indicate coverage.",
+    }
+    : { pt: "Torre licenciada pela Anatel. Não indica cobertura.", en: "Tower licensed by Anatel. Doesn't indicate coverage." }));
   root.append(note);
   return root;
 }

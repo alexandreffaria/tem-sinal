@@ -14,9 +14,18 @@ export function distance(from, to) {
   return 2 * EARTH * Math.asin(Math.sqrt(a));
 }
 
-const DIRECTIONS = ["norte", "nordeste", "leste", "sudeste", "sul", "sudoeste", "oeste", "noroeste"];
+const DIRECTIONS = [
+  { pt: "norte", en: "north" },
+  { pt: "nordeste", en: "northeast" },
+  { pt: "leste", en: "east" },
+  { pt: "sudeste", en: "southeast" },
+  { pt: "sul", en: "south" },
+  { pt: "sudoeste", en: "southwest" },
+  { pt: "oeste", en: "west" },
+  { pt: "noroeste", en: "northwest" },
+];
 
-/** The direction from one point to another, as one of 8, from the initial bearing. */
+/** The direction from one point to another, as one of 8 (`{pt, en}`), from the initial bearing. */
 export function direction(from, to) {
   const dLng = rad(to.lng - from.lng);
   const y = Math.sin(dLng) * Math.cos(rad(to.lat));
@@ -49,21 +58,35 @@ export function nearest(cells, plmn, here, centre) {
   return { signal, emergency };
 }
 
-/** "350 m" or "1,2 km". */
-export function metresText(metres) {
+/** "350 m" or "1,2 km", with [decimal] ("," or ".") before the tenths. */
+export function metresText(metres, decimal) {
   if (Math.round(metres / 10) * 10 < 1000) return `${Math.max(10, Math.round(metres / 10) * 10)} m`;
-  return `${(metres / 1000).toFixed(1).replace(".", ",")} km`;
+  return `${(metres / 1000).toFixed(1).replace(".", decimal)} km`;
 }
 
+/** What the map says when no cell near has signal or emergency calls. */
+const NOTHING_NEAR = { pt: "Nenhum sinal medido perto daqui", en: "No signal measured near here" };
+
 /**
- * What the map says of the way to the nearest signal from [here]: one line for signal, and one
- * for emergency calls when they get through nearer than signal; none found is one line too. The
- * lines carry no full stop.
+ * What the map says of the way to the nearest signal from [here], each line `{pt, en}`: one line
+ * for signal, and one for emergency calls when they get through nearer than signal; none found is
+ * one line too. The lines carry no full stop.
  */
 export function nearestLines({ signal, emergency }, here) {
-  const where = (found) => (found.metres <= HERE ? "aqui" : `a ${metresText(found.metres)} para ${direction(here, found)}`);
-  if (!emergency) return ["Nenhum sinal medido perto daqui"];
-  const lines = [signal ? `Sinal ${where(signal)}` : "Nenhum sinal medido perto daqui"];
-  if (!signal || emergency.metres < signal.metres) lines.push(`Só emergência ${where(emergency)}`);
+  const where = (found) => {
+    if (found.metres <= HERE) return { pt: "aqui", en: "here" };
+    const way = direction(here, found);
+    return {
+      pt: `a ${metresText(found.metres, ",")} para ${way.pt}`,
+      en: `${metresText(found.metres, ".")} to the ${way.en}`,
+    };
+  };
+  const line = (pt, en, found) => {
+    const at = where(found);
+    return { pt: `${pt} ${at.pt}`, en: `${en} ${at.en}` };
+  };
+  if (!emergency) return [NOTHING_NEAR];
+  const lines = [signal ? line("Sinal", "Signal", signal) : NOTHING_NEAR];
+  if (!signal || emergency.metres < signal.metres) lines.push(line("Só emergência", "Emergency calls only", emergency));
   return lines;
 }
