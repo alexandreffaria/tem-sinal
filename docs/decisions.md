@@ -23,15 +23,21 @@ the map asks of measured readings: 1.28 times 3GPP TR 38.901's 8 dB rural shadow
 loss at the phone comes from the land cover at the centre of its cell, read from ESA WorldCover
 2021 (v200, 10 m, 3° GeoTIFF tiles on the Registry of Open Data on AWS, `esa-worldcover`; CC BY 4.0,
 credited, as ESA asks, "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data
-(2021) processed by ESA WorldCover consortium"): tree cover and mangroves cost ITU-R P.833's maximum
-woodland loss, A_m = 0.18·f^0.752 dB (f in MHz, measured among tropical trees in Rio de Janeiro from
-900 to 1800 MHz, so the loss at 700 MHz and below, 25 dB at 700 MHz, is extrapolated), the phone
-taken as deep in the trees; built-up land costs the median terrestrial clutter loss of ITU-R
+(2021) processed by ESA WorldCover consortium"): tree cover and mangroves cost ITU-R P.833-10
+(09/2021)'s excess woodland loss, equation (1), A_m·(1 − exp(−d·γ/A_m)), with d the length of the
+path just before the phone that lies in tree cover or mangroves, read from the land cover every
+30 m along the path as the elevation is; A_m = 0.18·f^0.752 dB, the most woodland adds (equation
+(2), f in MHz, measured among tropical trees in Rio de Janeiro from 900 to 1800 MHz, so the loss at
+700 MHz and below, 25 dB at 700 MHz, is extrapolated); γ, the loss per metre, from Table 1 (mixed
+forest near St. Petersburg, 0.12 dB/m at 466 MHz to 0.34 dB/m at 2118 MHz, interpolated in the
+logarithm of frequency, 0.15 dB/m at 700 MHz), as P.833 gives none for tropical trees; built-up land costs the median terrestrial clutter loss of ITU-R
 P.2108-1 (09/2021), section 3.2, equations (3a), (4a), (5a) and (6), the version those numbers come
 from, since P.2108-2 (11/2026) replaced it (18 to 23 dB at 700 MHz from 0.25 to 2 km); every other
 class is open land and costs nothing. Against measured cells, all within 5 km of a tower, it still
 says signal in every cell measured emergency-only (#332); the clutter loss brought its level, where both have LTE signal, from
-1.2 levels too high on average to within 0.1 of the measured one (#348). Each operator counts on the lowest band it licenses at a site, out to 30 km. It writes one
+1.2 levels too high on average to within 0.1 of the measured one (#348), and taking the woodland
+loss from the depth of trees on the path left it 0.4 levels too high, 1.0 in tree cover, where the
+phone taken as deep in the trees had it 0.2 too low (#373). Each operator counts on the lowest band it licenses at a site, out to 30 km. It writes one
 file per map tile of the cells with an estimated level, never mixed with measured cells. It is
 still a guess: where the map shows it, it is off by default, labelled "estimativa", and drawn
 under measured cells. No elevation or land-cover data is committed.

@@ -7,7 +7,7 @@ import { deflateSync } from "node:zlib";
 import * as h3 from "h3-js";
 import {
   BODY_LOSS_DB, BUILT_UP, EIRP_DBM, FADE_MARGIN_DB, MANGROVES, PHONE_GAIN_DBI, SHADOW_FADING_DB, TREE_COVER, clutterDb,
-  estimate, geoTiff, sectorGainDb, strengthDbm,
+  estimate, geoTiff, sectorGainDb, strengthDbm, woodlandGamma,
 } from "./estimate.js";
 import { RELIABLE_SHARE } from "./public/label.js";
 import { TILE_RESOLUTION } from "./public/tiles.js";
@@ -75,11 +75,23 @@ test("the strength 1 km away in the open counts every loss once", () => {
   assert.ok(Math.abs(expected - -79.16) < 0.01);
 });
 
-test("woodland costs ITU-R P.833's A_m for tropical trees, and open land nothing", () => {
-  assert.ok(Math.abs(clutterDb(TREE_COVER, 1000, 700) - 0.18 * 700 ** 0.752) < 1e-9);
-  assert.ok(Math.abs(clutterDb(TREE_COVER, 1000, 700) - 24.8) < 0.1);
-  assert.equal(clutterDb(MANGROVES, 5000, 850), clutterDb(TREE_COVER, 1000, 850));
-  for (const open of [20, 30, 40, 60, 80, 90]) assert.equal(clutterDb(open, 1000, 700), 0);
+test("woodland costs ITU-R P.833's excess loss, growing with depth to A_m for tropical trees", () => {
+  const most = 0.18 * 700 ** 0.752;
+  assert.ok(Math.abs(most - 24.8) < 0.1);
+  // Equation (1), with γ read from Table 1 at 949 MHz and between its rows at 700 MHz.
+  assert.equal(woodlandGamma(949), 0.17);
+  assert.ok(woodlandGamma(700) > 0.12 && woodlandGamma(700) < 0.17);
+  assert.equal(woodlandGamma(3500), 0.34);
+  const at700 = (metres) => clutterDb(TREE_COVER, 1000, 700, metres);
+  assert.ok(Math.abs(at700(100) - most * (1 - Math.exp((-100 * woodlandGamma(700)) / most))) < 1e-9);
+  assert.ok(Math.abs(at700(15) - 15 * woodlandGamma(700)) < 0.2);
+  assert.ok(at700(15) < at700(100) && at700(100) < at700(1000));
+  assert.ok(Math.abs(at700(3000) - most) < 1e-6);
+  assert.equal(clutterDb(MANGROVES, 5000, 850, 200), clutterDb(TREE_COVER, 1000, 850, 200));
+});
+
+test("open land costs nothing", () => {
+  for (const open of [20, 30, 40, 60, 80, 90]) assert.equal(clutterDb(open, 1000, 700, 3000), 0);
 });
 
 test("buildings cost ITU-R P.2108's median terrestrial clutter loss, capped at 2 km", () => {
@@ -98,6 +110,15 @@ test("a phone in a forest gets less signal than one in the open the same distanc
     .map((cell) => [cell.h3, cell.carriers.Vivo]));
   assert.equal(forest.get(north(3000)), cells.get(north(3000)).Vivo);
   assert.ok((forest.get(north(-3000)) ?? 0) < cells.get(north(-3000)).Vivo);
+});
+
+test("a phone at a forest's edge facing the site gets more signal than one deep in it", () => {
+  // A made-up forest everything south of the tower, and another starting 2,980 m north of it.
+  const metresNorth = (lat) => (lat - LAT) * ((6_371_000 * Math.PI) / 180);
+  const north = (metres) => h3.latLngToCell(LAT + metres / ((6_371_000 * Math.PI) / 180), LNG, 11);
+  const forest = new Map(estimate(TILE, SITES, ridge, (lat) => (lat < LAT || metresNorth(lat) >= 2980 ? TREE_COVER : GRASSLAND))
+    .map((cell) => [cell.h3, cell.carriers.Vivo]));
+  assert.ok(forest.get(north(3000)) > (forest.get(north(-3000)) ?? 0));
 });
 
 // A made-up 4 by 4 grid of 1-degree pixels from 20° S, 10° W, in four tiles of 2 by 2, each pixel's
