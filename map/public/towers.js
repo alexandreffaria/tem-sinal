@@ -32,6 +32,20 @@ export function carrierChoices(plmns, sites, carrierName) {
   return [...choices].sort(([, a], [, b]) => a.localeCompare(b));
 }
 
+/**
+ * The value the carrier menu shows among [choices] (as `carrierChoices` gives them), where
+ * [plmns] are the measured PLMNs and [current] is the value shown now, or null before the menu
+ * first fills. [current] stays while it is offered and either [picked] (the person chose it) or
+ * measured. A carrier name no longer offered becomes the measured PLMN with that name. Otherwise
+ * the first measured carrier, and a carrier with only towers when nothing is measured.
+ */
+export function carrierChoice(choices, plmns, current, picked) {
+  const measured = choices.filter(([value]) => plmns.has(value));
+  if (choices.some(([value]) => value === current) && (picked || plmns.has(current))) return current;
+  const named = measured.find(([, name]) => name === current);
+  return (named ?? measured[0] ?? choices[0])[0];
+}
+
 /** The key a site is found by from its marker. */
 export const siteKey = (site) => `${site.lat},${site.lng}`;
 
