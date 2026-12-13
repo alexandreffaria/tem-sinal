@@ -76,7 +76,7 @@ const towers = tileLoader(async (tile) => {
 
 /**
  * Carrier names by PLMN, published next to the page by the Pages workflow. When they can't be
- * loaded, every carrier is "Outra operadora" with a number.
+ * loaded, every carrier is named by its code, as "Operadora 724-6".
  */
 const carrierNames = fetch("carriers.json")
   .then((response) => (response.ok ? response.json() : {}))

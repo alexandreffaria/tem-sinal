@@ -69,7 +69,7 @@ jobs:
       # When Anatel's download or towers.js fails, a scheduled run fails without deploying, so the
       # weekly rebuild never replaces a good tower layer with none. A push or a manual run warns and
       # deploys the page without towers/ and with an empty carriers.json (every carrier shows as
-      # "Outra operadora"), so a fix to the page ships while Anatel is down. Pages replaces the
+      # "Operadora" with its code), so a fix to the page ships while Anatel is down. Pages replaces the
       # whole site on each deploy, so the published tower files can't be kept.
       - name: Build the tower files and the carrier names
         id: build

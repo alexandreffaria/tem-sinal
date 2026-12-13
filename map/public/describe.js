@@ -2,17 +2,15 @@
 import { coarseShade, shade } from "./label.js";
 
 /**
- * Names carriers by PLMN from [names] (carriers.json, which map/towers.js writes). A PLMN not in
- * it is "Outra operadora" with a number, the next one the first time it is named, so two such
- * carriers never read alike and one always reads the same.
+ * The name of a network carriers.json doesn't list, from its PLMN: "Operadora 734-4" for 73404.
+ * The MNC is read as a number, as OpenCelliD writes it, so a network's measured cells and its
+ * towers (map/towers.js) share this name.
  */
+export const unlistedName = (plmn) => `Operadora ${plmn.slice(0, 3)}-${Number(plmn.slice(3))}`;
+
+/** Names carriers by PLMN from [names] (carriers.json, which map/towers.js writes), else by `unlistedName`. */
 export function carrierNamer(names) {
-  const unlisted = new Map();
-  return (plmn) => {
-    if (Object.hasOwn(names, plmn)) return names[plmn];
-    if (!unlisted.has(plmn)) unlisted.set(plmn, unlisted.size + 1);
-    return `Outra operadora ${unlisted.get(plmn)}`;
-  };
+  return (plmn) => (Object.hasOwn(names, plmn) ? names[plmn] : unlistedName(plmn));
 }
 
 /** Every shade, best first, with what it means. */

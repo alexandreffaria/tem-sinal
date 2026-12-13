@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { carrierLines, carrierNamer, measuredWhen } from "./public/describe.js";
+import { opencellid } from "./towers.js";
 
 // As map/towers.js writes carriers.json, cut down.
 const NAMES = {
@@ -17,7 +18,7 @@ test("a public cell's carriers read as name and verdict, best first", () => {
   };
   assert.deepEqual(carrierLines(cell, false, carrierNamer(NAMES)).map(({ name, verdict }) => `${name}: ${verdict}`), [
     "Vivo: Sinal bom",
-    "Outra operadora 1: Tem sinal",
+    "Operadora 724-99: Tem sinal",
     "TIM: Só chamadas de emergência",
     "Claro: Sem sinal",
   ]);
@@ -41,14 +42,19 @@ test("carriers in any country are named without their codes", () => {
   assert.equal(carrierName("310410"), "AT&T (Estados Unidos)");
 });
 
-test("carriers not listed are told apart by a number that stays theirs", () => {
+test("a carrier not listed is named by its code, as its OpenCelliD towers are", () => {
   const carrierName = carrierNamer(NAMES);
-  assert.equal(carrierName("72499"), "Outra operadora 1");
-  assert.equal(carrierName("90188"), "Outra operadora 2");
-  assert.equal(carrierName("72499"), "Outra operadora 1");
-  const cell = { carriers: { "72499": figures(10, 0, 0), "90188": figures(10, 0, 0), "72406": figures(10, 0, 0) } };
-  assert.deepEqual(carrierLines(cell, false, carrierName).map(({ name }) => name), ["Outra operadora 1", "Outra operadora 2", "Vivo"]);
-  assert.equal(carrierNamer({})("72406"), "Outra operadora 1");
+  assert.equal(carrierName("73404"), "Operadora 734-4");
+  assert.equal(carrierName("310260"), "Operadora 310-260");
+  const cell = { carriers: { "73404": figures(10, 0, 0), "90188": figures(10, 0, 0), "72406": figures(10, 0, 0) } };
+  assert.deepEqual(carrierLines(cell, false, carrierName).map(({ name }) => name), ["Operadora 734-4", "Operadora 901-88", "Vivo"]);
+  assert.equal(carrierNamer({})("72406"), "Operadora 724-6");
+
+  // A made-up cell in OpenCelliD's columns (radio,mcc,net,area,cell,unit,lon,lat,...).
+  const towers = opencellid(Object.entries(NAMES));
+  towers.add("UMTS,734,04,1,1,0,-69.5,-12.5,1000,5,1,1700000000,1700000000,0");
+  const [site] = towers.sites();
+  assert.deepEqual(site.operators.map(({ name }) => name), [carrierName("73404")]);
 });
 
 test("the measured month reads as words", () => {

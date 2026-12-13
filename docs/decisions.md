@@ -73,7 +73,8 @@ the brand, else the operator, of each PLMN, with the country in Portuguese after
 networks of more than one country have ("Claro (Chile)"); Brazil's networks keep the names
 Anatel's sites have ("Algar", not "Algar Telecom") and no country. The towers use that list and
 the page loads it as `carriers.json`, so a tower's operator matches the carrier chosen on the
-map. A PLMN the list doesn't name is "Outra operadora" with a number, so two read differently.
+map. A PLMN the list doesn't name is "Operadora" with its code ("Operadora 734-4"), alike for its
+measured cells and its towers.
 If the wikitext names no Brazilian network, the build fails and the published page stays as it
 was. Nothing from Wikipedia is committed but a short fixture for the local server.
 
