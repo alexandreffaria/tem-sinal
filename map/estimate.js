@@ -74,11 +74,30 @@ export const MANGROVES = 95;
 /**
  * The most woodland adds to the loss of a phone inside it, A_m = A1·f^α with f in MHz: ITU-R P.833
  * (section 2.1, equation (2)), from measurements among tropical trees in Rio de Janeiro from 900 to
- * 1800 MHz, so the loss at 700 MHz and below is extrapolated. The phone is taken as deep in the
- * woodland, where the excess loss of equation (1) reaches A_m.
+ * 1800 MHz, so the loss at 700 MHz and below is extrapolated.
  */
 const WOODLAND_A1_DB = 0.18;
 const WOODLAND_ALPHA = 0.752;
+
+/**
+ * The specific attenuation γ of woodland in dB per metre, by frequency in MHz: ITU-R P.833-10
+ * (09/2021), section 2.1, Table 1, measured in mixed forest near St. Petersburg, in slant
+ * polarization from 466 MHz up. P.833 gives no γ for the tropical trees A_m comes from, and its
+ * Figure 2 gives typical values only as curves.
+ */
+const WOODLAND_GAMMA = [[105.9, 0.04], [466.475, 0.12], [949, 0.17], [1852.2, 0.3], [2117.5, 0.34]];
+
+/** γ on [mhz]: WOODLAND_GAMMA interpolated linearly in the logarithm of frequency, and its end rows beyond them. */
+export function woodlandGamma(mhz) {
+  const above = WOODLAND_GAMMA.findIndex(([f]) => f >= mhz);
+  if (above === 0) return WOODLAND_GAMMA[0][1];
+  if (above === -1) return WOODLAND_GAMMA.at(-1)[1];
+  const [[f0, g0], [f1, g1]] = [WOODLAND_GAMMA[above - 1], WOODLAND_GAMMA[above]];
+  return g0 + ((g1 - g0) * Math.log(mhz / f0)) / Math.log(f1 / f0);
+}
+
+/** Whether WorldCover class [cover] is woodland: tree cover or mangroves. */
+const isWoodland = (cover) => cover === TREE_COVER || cover === MANGROVES;
 
 /**
  * The median loss of a phone among buildings [d] metres from the site on [mhz]: ITU-R P.2108-1
@@ -95,9 +114,16 @@ function builtUpDb(d, mhz) {
   return -5 * Math.log10(10 ** (-0.2 * long) + 10 ** (-0.2 * short));
 }
 
-/** The clutter loss in dB of a phone on land of WorldCover class [cover], [d] metres from the site on [mhz]. */
-export function clutterDb(cover, d, mhz) {
-  if (cover === TREE_COVER || cover === MANGROVES) return WOODLAND_A1_DB * mhz ** WOODLAND_ALPHA;
+/**
+ * The clutter loss in dB of a phone on land of WorldCover class [cover], [d] metres from the site
+ * on [mhz], with the last [woodlandM] metres of the path to it in woodland: in woodland, the
+ * excess loss of ITU-R P.833, section 2.1, equation (1), A_m·(1 − exp(−woodlandM·γ/A_m)).
+ */
+export function clutterDb(cover, d, mhz, woodlandM) {
+  if (isWoodland(cover)) {
+    const most = WOODLAND_A1_DB * mhz ** WOODLAND_ALPHA;
+    return most * (1 - Math.exp((-woodlandM * woodlandGamma(mhz)) / most));
+  }
   if (cover === BUILT_UP) return builtUpDb(d, mhz);
   return 0;
 }
@@ -163,21 +189,25 @@ function offset(lat0, lng0, lat, lng) {
 }
 
 /**
- * The terrain around [site] out to [range] metres, from [elevation] (lat, lng to metres), as a
- * function of a phone [x] metres east and [y] north of the site: the obstruction of the path to
- * it, or undefined past the range. The obstruction is the height h of the highest horizon between
- * them (the point of greatest elevation angle seen from the antenna, with the Earth's bulge) above
- * the straight path, as h·sqrt(2d / (d1·d2)): the knife-edge parameter v times sqrt(wavelength),
- * -Infinity where nothing stands between them. The terrain is sampled every STEP_M along RAYS
- * directions, each the first time a phone in it asks.
+ * The terrain around [site] out to [range] metres, from [elevation] (lat, lng to metres) and
+ * [cover] (lat, lng to a WorldCover class), as a function of a phone [x] metres east and [y] north
+ * of the site: the path to it, or undefined past the range. The path's obstruction is the height h
+ * of the highest horizon between them (the point of greatest elevation angle seen from the
+ * antenna, with the Earth's bulge) above the straight path, as h·sqrt(2d / (d1·d2)): the knife-edge
+ * parameter v times sqrt(wavelength), -Infinity where nothing stands between them. Its woodlandM is
+ * the length of the path just before the phone that lies in woodland, the woodland's edge taken
+ * halfway between the samples on either side of it, so at least STEP_M / 2. The terrain is
+ * sampled every STEP_M along RAYS directions, each the first time a phone in it asks.
  */
-export function terrain(site, elevation, range = MAX_RANGE_M) {
+export function terrain(site, elevation, cover, range = MAX_RANGE_M) {
   const steps = Math.floor(range / STEP_M);
   const antenna = elevation(site.lat, site.lng) + ANTENNA_M;
   const degreesEast = 1 / (Math.cos((site.lat * Math.PI) / 180) * METRES_PER_DEGREE);
   const rays = new Array(RAYS);
   const sample = (ray) => {
     const obstruction = new Float32Array(steps);
+    // The number of samples in woodland in a row, ending at each one.
+    const woodland = new Uint16Array(steps);
     const azimuth = (2 * Math.PI * ray) / RAYS;
     const north = (Math.cos(azimuth) * STEP_M) / METRES_PER_DEGREE;
     const east = Math.sin(azimuth) * STEP_M * degreesEast;
@@ -185,7 +215,9 @@ export function terrain(site, elevation, range = MAX_RANGE_M) {
     let horizonM = 0;
     for (let k = 1; k <= steps; k++) {
       const d = k * STEP_M;
-      const ground = elevation(site.lat + north * k, site.lng + east * k) - (d * d) / (2 * EFFECTIVE_RADIUS_M);
+      const [lat, lng] = [site.lat + north * k, site.lng + east * k];
+      woodland[k - 1] = isWoodland(cover(lat, lng)) ? (k > 1 ? woodland[k - 2] : 0) + 1 : 0;
+      const ground = elevation(lat, lng) - (d * d) / (2 * EFFECTIVE_RADIUS_M);
       const toPhone = (ground + PHONE_M - antenna) / d;
       obstruction[k - 1] = horizonSlope === -Infinity
         ? -Infinity
@@ -196,13 +228,14 @@ export function terrain(site, elevation, range = MAX_RANGE_M) {
         horizonM = d;
       }
     }
-    return obstruction;
+    return { obstruction, woodland };
   };
   return (x, y) => {
     const k = Math.max(1, Math.round(Math.hypot(x, y) / STEP_M));
     if (k > steps) return undefined;
     const ray = (Math.round((Math.atan2(x, y) / (2 * Math.PI)) * RAYS) + RAYS) % RAYS;
-    return (rays[ray] ??= sample(ray))[k - 1];
+    const { obstruction, woodland } = (rays[ray] ??= sample(ray));
+    return { obstruction: obstruction[k - 1], woodlandM: ((k > 1 ? woodland[k - 2] : 0) + 0.5) * STEP_M };
   };
 }
 
@@ -214,17 +247,17 @@ export function diffractionDb(v) {
 /**
  * The reference signal strength in dBm estimated to hold in RELIABLE_SHARE of places at [d] metres
  * on [mhz], [elevation] degrees above the antenna (as `sectorGainDb` takes it), behind an
- * obstruction as `terrain` gives it, on land of WorldCover class [cover]: the EIRP, the sector's
- * gain toward the phone and the phone's gain, less free-space loss or plane-earth loss past the
- * distance where that is greater, the diffraction loss of the one obstruction, the clutter loss,
- * the body loss and the fade margin.
+ * obstruction as `terrain` gives it, on land of WorldCover class [cover], the last [woodlandM]
+ * metres of the path in woodland: the EIRP, the sector's gain toward the phone and the phone's
+ * gain, less free-space loss or plane-earth loss past the distance where that is greater, the
+ * diffraction loss of the one obstruction, the clutter loss, the body loss and the fade margin.
  */
-export function strengthDbm(d, mhz, obstruction, elevation, cover) {
+export function strengthDbm(d, mhz, obstruction, elevation, cover, woodlandM) {
   const freeSpace = 20 * Math.log10(d) + 20 * Math.log10(mhz) - 27.55;
   const planeEarth = 40 * Math.log10(d) - 20 * Math.log10(ANTENNA_M * PHONE_M);
   const v = obstruction / Math.sqrt(299.792458 / mhz);
   return EIRP_DBM + sectorGainDb(elevation) + PHONE_GAIN_DBI - Math.max(freeSpace, planeEarth) - diffractionDb(v) -
-    clutterDb(cover, d, mhz) - BODY_LOSS_DB - FADE_MARGIN_DB;
+    clutterDb(cover, d, mhz, woodlandM) - BODY_LOSS_DB - FADE_MARGIN_DB;
 }
 
 /** The Android level, 0 to 4, of an LTE reference signal of [dbm]. */
@@ -266,20 +299,23 @@ export function estimate(tile, sites, elevation, cover) {
         return { mhz: Math.min(...operator.bands), best: levels.get(operator.name) };
       });
     if (operators.length === 0) continue;
-    const obstructionAt = terrain(site, elevation, Math.min(MAX_RANGE_M, fromCentre + tileRadius));
+    const pathTo = terrain(site, elevation, cover, Math.min(MAX_RANGE_M, fromCentre + tileRadius));
     const antenna = elevation(site.lat, site.lng) + ANTENNA_M;
     const metresEast = Math.cos((site.lat * Math.PI) / 180) * METRES_PER_DEGREE;
     for (let i = 0; i < cells.length; i++) {
       const x = (lngs[i] - site.lng) * metresEast;
       const y = (lats[i] - site.lat) * METRES_PER_DEGREE;
       const d = Math.max(STEP_M, Math.hypot(x, y));
-      // Along the main beam and unobstructed is the best a site can do.
-      if (operators.every(({ mhz, best }) => levelOf(strengthDbm(d, mhz, -Infinity, -TILT_DEG, covers[i])) <= best[i])) continue;
-      const obstruction = obstructionAt(x, y);
-      if (obstruction === undefined) continue;
+      // Along the main beam, unobstructed and at a woodland's edge is the best a site can do.
+      if (operators.every(({ mhz, best }) =>
+        levelOf(strengthDbm(d, mhz, -Infinity, -TILT_DEG, covers[i], STEP_M / 2)) <= best[i])) continue;
+      const path = pathTo(x, y);
+      if (path === undefined) continue;
       const rise = elevation(lats[i], lngs[i]) + PHONE_M - antenna - (d * d) / (2 * EFFECTIVE_RADIUS_M);
       const angle = (Math.atan2(rise, d) * 180) / Math.PI;
-      for (const { mhz, best } of operators) best[i] = Math.max(best[i], levelOf(strengthDbm(d, mhz, obstruction, angle, covers[i])));
+      for (const { mhz, best } of operators) {
+        best[i] = Math.max(best[i], levelOf(strengthDbm(d, mhz, path.obstruction, angle, covers[i], path.woodlandM)));
+      }
     }
   }
   const out = [];
