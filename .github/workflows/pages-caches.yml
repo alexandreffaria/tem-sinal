@@ -1,0 +1,35 @@
+name: Pages caches
+
+# GitHub removes a cache that no run has accessed in over 7 days, and the Pages workflow's only
+# regular run is weekly (and often starts late), so its fallback copies of OpenCelliD's cells and
+# Wikipedia's network codes could be gone exactly when a download fails. Restoring a cache counts
+# as an access, so this restores the newest of each twice a week, between the Monday runs; caches
+# are shared by every workflow on a branch, and these runs on main reach the ones Pages saved.
+# It downloads, builds and deploys nothing else.
+on:
+  schedule:
+    - cron: '41 5 * * 3,6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    name: Restore the Pages fallback caches
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # No key matches exactly, so each restores the most recently created entry with the prefix,
+      # the one the next Pages run falls back to; the paths and keys are pages.yml's.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: map/cell_towers.csv.gz
+          key: opencellid-keep-${{ github.run_id }}
+          restore-keys: opencellid-
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: map/wikipedia
+          key: wikipedia-keep-${{ github.run_id }}
+          restore-keys: wikipedia-

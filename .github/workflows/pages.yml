@@ -45,7 +45,8 @@ jobs:
       # OpenCelliD's cells are downloaded at most once a day (a token may download the file twice a
       # day) and kept in the cache under the day's key; a failed download falls back to the latest
       # cached copy. Only a fresh download is saved under the day's key, so a failed one is tried
-      # again by the next run that day.
+      # again by the next run that day. pages-caches.yml keeps both fallback caches from expiring
+      # between the weekly runs.
       - id: cells
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
