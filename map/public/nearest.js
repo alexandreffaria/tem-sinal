@@ -51,18 +51,19 @@ export function nearest(cells, plmn, here, centre) {
 
 /** "350 m" or "1,2 km". */
 export function metresText(metres) {
-  if (metres < 1000) return `${Math.max(10, Math.round(metres / 10) * 10)} m`;
+  if (Math.round(metres / 10) * 10 < 1000) return `${Math.max(10, Math.round(metres / 10) * 10)} m`;
   return `${(metres / 1000).toFixed(1).replace(".", ",")} km`;
 }
 
 /**
  * What the map says of the way to the nearest signal from [here]: one line for signal, and one
- * for emergency calls when they get through nearer than signal; none found is one line too.
+ * for emergency calls when they get through nearer than signal; none found is one line too. The
+ * lines carry no full stop.
  */
 export function nearestLines({ signal, emergency }, here) {
   const where = (found) => (found.metres <= HERE ? "aqui" : `a ${metresText(found.metres)} para ${direction(here, found)}`);
-  if (!emergency) return ["Nenhum sinal medido perto daqui."];
-  const lines = [signal ? `Sinal ${where(signal)}` : "Nenhum sinal medido perto daqui."];
+  if (!emergency) return ["Nenhum sinal medido perto daqui"];
+  const lines = [signal ? `Sinal ${where(signal)}` : "Nenhum sinal medido perto daqui"];
   if (!signal || emergency.metres < signal.metres) lines.push(`Só emergência ${where(emergency)}`);
   return lines;
 }
