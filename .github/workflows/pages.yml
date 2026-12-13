@@ -43,9 +43,11 @@ jobs:
         run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
 
       # OpenCelliD's cells are downloaded at most once a day (a token may download the file twice a
-      # day) and kept in the cache; a failed download falls back to the latest cached copy.
+      # day) and kept in the cache under the day's key; a failed download falls back to the latest
+      # cached copy. Only a fresh download is saved under the day's key, so a failed one is tried
+      # again by the next run that day.
       - id: cells
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: map/cell_towers.csv.gz
           key: opencellid-${{ steps.today.outputs.date }}
@@ -62,6 +64,7 @@ jobs:
       # "Outra operadora"), so a fix to the page ships while Anatel is down. Pages replaces the
       # whole site on each deploy, so the published tower files can't be kept.
       - name: Build the tower files and the carrier names
+        id: build
         working-directory: map
         # bash -o pipefail, so a failed unzip fails the step.
         shell: bash
@@ -78,6 +81,7 @@ jobs:
                 "https://opencellid.org/ocid/downloads?token=${OPENCELLID_TOKEN}&type=full&file=cell_towers.csv.gz" \
                 && gzip -t cells.download; then
               mv cells.download cell_towers.csv.gz
+              echo "fresh=true" >> "$GITHUB_OUTPUT"
             else
               echo "::warning::OpenCelliD's download failed; the latest cached copy is used, if there is one"
               rm -f cells.download
@@ -120,6 +124,13 @@ jobs:
           else
             du -sh public/towers
           fi
+
+      # Saved even when the build failed, so the day's download isn't spent again.
+      - if: ${{ !cancelled() && steps.build.outputs.fresh == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: map/cell_towers.csv.gz
+          key: opencellid-${{ steps.today.outputs.date }}
 
       # Only the page, the tower files and the carrier names are published, not the local server, the fixtures or the tests.
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
