@@ -1,6 +1,7 @@
 // Serves the page on http://localhost:8080 (or $PORT), with the tiles in fixtures/tiles, the
-// overview in fixtures/overview and the towers in fixtures/towers (or in $FIXTURES) at the paths
-// the page fetches them from, so the page can be tried with made-up cells and towers. A file with no fixture is a 404, as one not published is in
+// overview in fixtures/overview, the towers in fixtures/towers and the carrier names in
+// fixtures/carriers.json (or in $FIXTURES) at the paths the page fetches them from, so the page
+// can be tried with made-up cells and towers. A file with no fixture is a 404, as one not published is in
 // the bucket.
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -18,6 +19,7 @@ function fileFor(pathname) {
   }
   const tower = /^\/towers\/([0-9a-f]+)\.json$/.exec(pathname);
   if (tower) return join(fixtures, "towers", `${tower[1]}.json`);
+  if (pathname === "/carriers.json") return join(fixtures, "carriers.json");
   const name = pathname === "/" ? "index.html" : pathname.slice(1);
   return /^[\w-]+\.(html|js|svg|webmanifest)$/.test(name) ? join(here, "public", name) : null;
 }

@@ -40,49 +40,97 @@ const CSV = [
   row({ lat: 16, lng: 42, company: "VIVO", band: 700, generation: "4G" }),
 ].join("\r\n");
 
+// Rows of a made-up page of Wikipedia's MCC/MNC tables, with the markup they use.
+const WIKITEXT = [
+  "== National operators ==",
+  "==== [[Brazil]] – BR ====",
+  '{| class="wikitable sortable"',
+  "! MCC !! MNC !! Brand !! Operator !! Status !! Bands (MHz) !! References and notes",
+  "|-",
+  "| 724 || 05 || Claro || [[Claro (mobile phone network)|Claro]] || Operational || LTE 700 ||",
+  "|-",
+  "| 724 || 32 || [[Algar Telecom]] || Algar Telecom S.A. || Operational || LTE 700 ||",
+  "|}",
+  "==== [[Chile]] – CL ====",
+  "|-",
+  "| 730 || 01 || [[Entel (Chile)|Entel]] || Entel PCS Telecomunicaciones S.A. || Operational || LTE 700 || <ref name=gsa/>",
+  "|-",
+  "| 730 || 03 || [[Claro Americas|Claro]]<ref>{{cite web |url=http://example.com/a |title=A}}</ref> || Claro Chile S.A. || Operational || 5G 3500 ||",
+  "|-",
+  "| 730 || 003 || Other || Another PLMN of one code || Operational || Unknown ||",
+  "|-",
+  "| 730 || 03 || Listed second || Same PLMN || Operational || Unknown ||",
+  "|}",
+  "==== [[Argentina]] – AR ====",
+  "|-",
+  "| 722 || 34 || || [https://example.com/ Telecom Personal S.A.] || Operational || Unknown ||",
+  "|-",
+  "| 722 || 310 || Claro || AMX Argentina S.A. || Operational || Unknown ||",
+  "|}",
+  "==== [[French Antilles]] ([[France]]) – BL/GF/GP/MF/MQ ====",
+  "|-",
+  "| 340 || 01 || Claro || Made up || Operational || Unknown ||",
+  "|}",
+].join("\n");
+
+/**
+ * Runs the build on Anatel's CSV and [wikitext], and on [cells] when given (cut short when
+ * [broken]); writes the towers into <out>/towers and the names into <out>/carriers.json.
+ */
+function build(out, { wikitext = WIKITEXT, cells = null, broken = false } = {}) {
+  const names = join(out, "networks.wiki");
+  writeFileSync(names, wikitext);
+  const args = [join(import.meta.dirname, "towers.js"), join(out, "towers"), join(out, "carriers.json"), names];
+  if (cells) {
+    args.push(join(out, "cells.csv.gz"));
+    writeFileSync(args.at(-1), broken ? gzipSync(cells).subarray(0, 40) : gzipSync(cells));
+  }
+  return execFileSync("node", args, { input: CSV, encoding: "utf8", stdio: "pipe" });
+}
+
 test("a quoted field may hold the separator", () => {
   assert.deepEqual(fields('a;"b; c";"d ""e""";'), ["a", "b; c", 'd "e"', ""]);
+});
+
+test("networks are named by PLMN, by brand or else operator, with the country where a name repeats, but not in Brazil", () => {
+  assert.deepEqual(Object.fromEntries(networkNames(WIKITEXT)), {
+    "72405": "Claro", "72432": "Algar",
+    "73001": "Entel", "73003": "Claro (Chile)", "730003": "Other",
+    "72234": "Telecom Personal S.A.", "722310": "Claro (Argentina)",
+    "34001": "Claro (French Antilles)",
+  });
 });
 
 test("rows become one site per position, per tile, with each operator's generations and bands", () => {
   const out = mkdtempSync(join(tmpdir(), "towers-"));
   try {
-    const log = execFileSync("node", [join(import.meta.dirname, "towers.js"), out], { input: CSV, encoding: "utf8" });
-    assert.equal(log.trim(), `Anatel: 6 rows, 1 skipped\n2 sites in ${out}, 0 MB`);
+    const towers = join(out, "towers");
+    const log = build(out);
+    assert.equal(log.trim(), `Wikipedia: 8 networks\nAnatel: 6 rows, 1 skipped\n2 sites in ${towers}, 0 MB`);
 
     const tile = h3.latLngToCell(-15.12345, -47.54321, TILE_RESOLUTION);
-    assert.deepEqual(readdirSync(out).sort(), [`${tile}.json`, `${h3.latLngToCell(-25.5, -50.25, TILE_RESOLUTION)}.json`].sort());
-    assert.deepEqual(JSON.parse(readFileSync(join(out, `${tile}.json`), "utf8")), [{
+    assert.deepEqual(readdirSync(towers).sort(), [`${tile}.json`, `${h3.latLngToCell(-25.5, -50.25, TILE_RESOLUTION)}.json`].sort());
+    assert.deepEqual(JSON.parse(readFileSync(join(towers, `${tile}.json`), "utf8")), [{
       lat: -15.12345, lng: -47.54321, source: "Anatel",
       operators: [
         { name: "Claro", generations: ["3G"], bands: [850] },
         { name: "Vivo", generations: ["4G", "5G"], bands: [700, 3500] },
       ],
     }]);
+    assert.deepEqual(JSON.parse(readFileSync(join(out, "carriers.json"), "utf8")), Object.fromEntries(networkNames(WIKITEXT)));
   } finally {
     rmSync(out, { recursive: true });
   }
 });
 
-// Rows of a made-up page of Wikipedia's MCC/MNC tables, with the markup they use.
-const WIKITEXT = [
-  '{| class="wikitable sortable"',
-  "! MCC !! MNC !! Brand !! Operator !! Status !! Bands (MHz) !! References and notes",
-  "|-",
-  "| 730 || 01 || [[Entel (Chile)|Entel]] || Entel PCS Telecomunicaciones S.A. || Operational || LTE 700 || <ref name=gsa/>",
-  "|-",
-  "| 730 || 003 || [[Claro Americas|Claro]]<ref>{{cite web |url=http://example.com/a |title=A}}</ref> || Claro Chile S.A. || Operational || 5G 3500 ||",
-  "|-",
-  "| 730 || 001 || Other || Listed second || Operational || Unknown ||",
-  "|-",
-  "| 722 || 34 || || [https://example.com/ Telecom Personal S.A.] || Operational || Unknown ||",
-  "|}",
-].join("\n");
-
-test("networks are named by brand, or by operator when there is no brand, the first row of a code winning", () => {
-  assert.deepEqual(Object.fromEntries(networkNames(WIKITEXT)), {
-    "730-1": "Entel", "730-3": "Claro", "722-34": "Telecom Personal S.A.",
-  });
+test("wikitext that names no Brazilian network writes nothing", () => {
+  const out = mkdtempSync(join(tmpdir(), "towers-"));
+  try {
+    assert.throws(() => build(out, { wikitext: WIKITEXT.split("==== [[Chile]]")[1] }), /no Brazilian network/);
+    assert.deepEqual(readdirSync(out), ["networks.wiki"]);
+  } finally {
+    rmSync(out, { recursive: true });
+  }
 });
 
 /** The rounded centre of the site hexagon (H3 resolution 10) that [lat], [lng] is in. */
@@ -107,28 +155,18 @@ const CELLS = [
   cell("WIMAX", 730, 1, -33.3, -70.2),
 ].join("\n");
 
-/** Runs the build on Anatel's CSV and the made-up cells (cut short when [broken]) and wikitext. */
-function build(out, { broken = false } = {}) {
-  const cells = join(out, "cells.csv.gz");
-  const names = join(out, "networks.wiki");
-  writeFileSync(cells, broken ? gzipSync(CELLS).subarray(0, 40) : gzipSync(CELLS));
-  writeFileSync(names, WIKITEXT);
-  return execFileSync("node", [join(import.meta.dirname, "towers.js"), join(out, "towers"), cells, names],
-    { input: CSV, encoding: "utf8" });
-}
-
 test("OpenCelliD's cells outside Brazil become one site per hexagon, with each operator's generations", () => {
   const out = mkdtempSync(join(tmpdir(), "towers-"));
   try {
-    const log = build(out);
-    assert.match(log, /^OpenCelliD: 6 rows, 4 outside Brazil, 3 network names$/m);
+    const log = build(out, { cells: CELLS });
+    assert.match(log, /^OpenCelliD: 6 rows, 4 outside Brazil$/m);
     assert.match(log, /^4 sites in /m);
 
     const read = (site) => JSON.parse(readFileSync(join(out, "towers", `${h3.latLngToCell(site.lat, site.lng, TILE_RESOLUTION)}.json`), "utf8"));
     assert.deepEqual(read(shared), [{
       ...shared, source: "OpenCelliD",
       operators: [
-        { name: "Claro", generations: ["5G"], bands: [] },
+        { name: "Claro (Chile)", generations: ["5G"], bands: [] },
         { name: "Entel", generations: ["2G", "4G"], bands: [] },
       ],
     }]);
@@ -144,7 +182,7 @@ test("OpenCelliD's cells outside Brazil become one site per hexagon, with each o
 test("a broken OpenCelliD download is left out and Anatel's sites are still written", () => {
   const out = mkdtempSync(join(tmpdir(), "towers-"));
   try {
-    const log = build(out, { broken: true });
+    const log = build(out, { cells: CELLS, broken: true });
     assert.match(log, /^::warning::OpenCelliD left out: /m);
     assert.match(log, /^2 sites in /m);
     assert.equal(readdirSync(join(out, "towers")).length, 2);

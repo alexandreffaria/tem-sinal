@@ -3,7 +3,7 @@
 // towers; below it, shows the overview at the resolution that fits the zoom.
 // maplibregl and h3 are the globals of the scripts index.html loads.
 import { coarseShade, shade } from "./label.js";
-import { VERDICTS, carrierLines, carrierName, measuredWhen } from "./describe.js";
+import { VERDICTS, carrierLines, carrierNamer, measuredWhen } from "./describe.js";
 import { OVERVIEW_RESOLUTIONS, TILE_RESOLUTION, TILE_ZOOM, overviewResolution, tilesInView } from "./tiles.js";
 import { tileLoader } from "./loader.js";
 import { siteKey, towerFeatures, towerLines } from "./towers.js";
@@ -56,6 +56,16 @@ const towers = tileLoader(async (tile) => {
   return response.json();
 }, siteKey);
 
+/**
+ * Carrier names by PLMN, published next to the page by the Pages workflow. When they can't be
+ * loaded, every carrier is "Outra operadora" with a number.
+ */
+const carrierNames = fetch("carriers.json")
+  .then((response) => (response.ok ? response.json() : {}))
+  .catch(() => ({}));
+/** Names a carrier by its PLMN, from carrierNames once the map has loaded. */
+let carrierName = carrierNamer({});
+
 /** The map's current view, in degrees. */
 function viewBounds(map) {
   const b = map.getBounds();
@@ -83,8 +93,10 @@ function updateCarriers() {
   for (const cell of [...cells.values(), ...overview.cells.values()]) for (const plmn of Object.keys(cell.carriers)) seen.add(plmn);
   if (seen.size === 0) return;
   const current = select.disabled ? null : select.value;
-  const plmns = [...seen].sort((a, b) => carrierName(a).localeCompare(carrierName(b)));
-  select.replaceChildren(...plmns.map((plmn) => new Option(carrierName(plmn), plmn)));
+  // Named in PLMN order, so carriers not in carriers.json are numbered in that order.
+  const names = new Map([...seen].sort().map((plmn) => [plmn, carrierName(plmn)]));
+  const plmns = [...names.keys()].sort((a, b) => names.get(a).localeCompare(names.get(b)));
+  select.replaceChildren(...plmns.map((plmn) => new Option(names.get(plmn), plmn)));
   select.value = plmns.includes(current) ? current : plmns[0];
   select.disabled = false;
 }
@@ -333,7 +345,7 @@ function towerPopup(site) {
 /** The cell's carriers, one line each, best first, and when it was last measured. */
 function popup(cell) {
   const root = document.createElement("div");
-  for (const line of carrierLines(cell, overview.cells.has(cell.h3))) {
+  for (const line of carrierLines(cell, overview.cells.has(cell.h3), carrierName)) {
     const row = document.createElement("p");
     const swatch = document.createElement("span");
     swatch.className = "swatch";
@@ -365,9 +377,13 @@ const towerIcon = new Image(56, 70);
 towerIcon.src = "tower.svg";
 
 map.on("load", async () => {
+  carrierName = carrierNamer(await carrierNames);
   await towerIcon.decode();
   map.addImage("tower", towerIcon, { pixelRatio: 2 });
-  map.addSource("cells", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  map.addSource("cells", {
+    type: "geojson", data: { type: "FeatureCollection", features: [] }, attribution: 'Operadoras: ' +
+      '<a href="https://en.wikipedia.org/wiki/Mobile_country_code">Wikipedia</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>)',
+  });
   const byShade = ["match", ["get", "shade"],
     ...Object.keys(VERDICTS).filter((name) => name !== "none").flatMap((name) => [name, colour(name)]), colour("none")];
   map.addLayer({ id: "cells-fill", type: "fill", source: "cells", paint: { "fill-color": byShade, "fill-opacity": 0.7 } });
