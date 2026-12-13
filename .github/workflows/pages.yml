@@ -55,7 +55,8 @@ jobs:
           restore-keys: opencellid-
 
       # Wikipedia's network codes, one wikitext file per region, as last read by a build that named
-      # Brazil's networks; a region whose download fails or names no network is named from its copy here.
+      # Brazil's networks; a region whose download fails or names no network (South America: no Brazilian
+      # one) is named from its copy here.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: map/wikipedia
@@ -101,12 +102,15 @@ jobs:
           wikipedia_fresh=false
           for region in "2xx_(Europe)" "3xx_(North_America)" "4xx_(Asia)" "5xx_(Oceania)" "6xx_(Africa)" "7xx_(South_America)"; do
             wiki="wikipedia/${region}.wiki"
-            # A download replaces the cached copy only when towers.js reads a network from it, so an
-            # answer that isn't the table (an empty page, a redirect, a broken table) is never used.
+            # A download replaces the cached copy only when towers.js reads a network from it, and for
+            # South America a Brazilian (724) one, so an answer that isn't the table (an empty page, a
+            # redirect, a broken table, a table that lost Brazil's rows) is never used.
             if curl -fsSL --retry 3 -A "ComSinal-map-build (https://github.com/alexandreffaria/tem-sinal)" -o "${wiki}.download" \
                 "https://en.wikipedia.org/w/index.php?title=Mobile_network_codes_in_ITU_region_${region}&action=raw" \
                 && node --input-type=module -e 'import { readFileSync } from "node:fs"; import { networkNames } from "./towers.js";
-                  process.exitCode = networkNames(readFileSync(process.argv[1], "utf8")).size > 0 ? 0 : 1' "${wiki}.download"; then
+                  const plmns = [...networkNames(readFileSync(process.argv[1], "utf8")).keys()];
+                  const needed = process.argv[2].startsWith("7xx") ? "724" : "";
+                  process.exitCode = plmns.some((plmn) => plmn.startsWith(needed)) ? 0 : 1' "${wiki}.download" "$region"; then
               mv "${wiki}.download" "$wiki"
               wikipedia_fresh=true
             else
