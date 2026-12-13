@@ -232,8 +232,11 @@ function clearOfPanel() {
  * with no connection it searches what is already loaded.
  */
 async function showNearest(map) {
-  // Folded, the panel leaves the most room for the way; clearOfPanel measures it so.
-  openPanel(false);
+  // Folded, the panel leaves the most room for the way; clearOfPanel measures it so. While an
+  // area is being saved it stays open, and the move below leaves the save's message, so the
+  // save's progress and outcome stay in view.
+  const moved = { keepSaveResult: saving };
+  if (!saving) openPanel(false);
   nearestButton.disabled = true;
   nearestResult.hidden = false;
   nearestResult.textContent = "Procurando sua posição… · Finding your position…";
@@ -254,8 +257,8 @@ async function showNearest(map) {
     // Below TILE_ZOOM the map shows the overview instead of the cells the way leads to. The way
     // stays within about a tile of here, which fits in view at TILE_ZOOM on a phone.
     const fit = { padding: clearOfPanel(), maxZoom: 15, animate: false };
-    if (map.cameraForBounds(bounds, fit)?.zoom >= TILE_ZOOM) map.fitBounds(bounds, fit);
-    else map.jumpTo({ center: bounds.getCenter(), zoom: TILE_ZOOM });
+    if (map.cameraForBounds(bounds, fit)?.zoom >= TILE_ZOOM) map.fitBounds(bounds, fit, moved);
+    else map.jumpTo({ center: bounds.getCenter(), zoom: TILE_ZOOM }, moved);
     // The tiles loaded above made this the loader's latest load, so a load already running
     // reports nothing; load again, which draws them and sets the status, moved or not.
     load(map);
@@ -451,9 +454,9 @@ map.on("load", async () => {
     map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
     map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
   }
-  map.on("moveend", () => {
+  map.on("moveend", (e) => {
     load(map);
-    updateSave(map);
+    if (!e.keepSaveResult) updateSave(map);
   });
   select.addEventListener("change", () => {
     picked = true;
