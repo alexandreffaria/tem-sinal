@@ -199,7 +199,13 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.NavigationControl(), "top-right");
 map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), "top-right");
 
-map.on("load", () => {
+/** The tower icon, drawn at twice its size so it stays sharp on high-density screens. */
+const towerIcon = new Image(56, 70);
+towerIcon.src = "tower.svg";
+
+map.on("load", async () => {
+  await towerIcon.decode();
+  map.addImage("tower", towerIcon, { pixelRatio: 2 });
   map.addSource("cells", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   const byShade = ["match", ["get", "shade"],
     ...Object.keys(VERDICTS).filter((name) => name !== "none").flatMap((name) => [name, colour(name)]), colour("none")];
@@ -213,10 +219,10 @@ map.on("load", () => {
     type: "geojson", data: { type: "FeatureCollection", features: [] }, attribution: "Torres: Anatel",
   });
   map.addLayer({
-    id: "towers", type: "circle", source: "towers",
-    paint: {
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 3, 15, 6],
-      "circle-color": colour("tower"), "circle-stroke-color": "#fff", "circle-stroke-width": 1.5,
+    id: "towers", type: "symbol", source: "towers",
+    layout: {
+      "icon-image": "tower", "icon-anchor": "bottom", "icon-allow-overlap": true, "icon-ignore-placement": true,
+      "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.6, 15, 1],
     },
   });
   map.on("click", (e) => {
