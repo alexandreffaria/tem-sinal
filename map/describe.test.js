@@ -16,20 +16,20 @@ test("a public cell's carriers read as name and verdict, best first", () => {
   const cell = {
     carriers: { "72405": figures(0, 0, 10), "72406": figures(10, 0, 0), "72402": figures(0, 10, 0), "72499": figures(10, 0, 0, null) },
   };
-  assert.deepEqual(carrierLines(cell, false, carrierNamer(NAMES)).map(({ name, verdict }) => `${name}: ${verdict}`), [
-    "Vivo: Sinal bom",
-    "Operadora 724-99: Tem sinal",
-    "TIM: Só chamadas de emergência",
-    "Claro: Sem sinal",
+  assert.deepEqual(carrierLines(cell, false, carrierNamer(NAMES)).map(({ name, verdict }) => `${name}: ${verdict.pt} · ${verdict.en}`), [
+    "Vivo: Sinal bom · Good signal",
+    "Operadora 724-99: Tem sinal · Has signal",
+    "TIM: Só chamadas de emergência · Emergency calls only",
+    "Claro: Sem sinal · No signal",
   ]);
 });
 
 test("an overview cell says when only part of the area has its verdict", () => {
   const cell = { carriers: { "72406": [2, 0, 3, 0, 0, 2, 0, 0], "72405": [0, 4, 0, 0, 0, 0, 0, 0], "72402": [0, 0, 5, 0, 0, 0, 0, 0] } };
-  assert.deepEqual(carrierLines(cell, true, carrierNamer(NAMES)).map(({ name, verdict }) => `${name}: ${verdict}`), [
-    "Vivo: Sinal médio em parte da área",
-    "Claro: Só chamadas de emergência",
-    "TIM: Sem sinal",
+  assert.deepEqual(carrierLines(cell, true, carrierNamer(NAMES)).map(({ name, verdict }) => `${name}: ${verdict.pt} · ${verdict.en}`), [
+    "Vivo: Sinal médio em parte da área · Fair signal in part of the area",
+    "Claro: Só chamadas de emergência · Emergency calls only",
+    "TIM: Sem sinal · No signal",
   ]);
 });
 
@@ -57,9 +57,9 @@ test("a carrier not listed is named by its code, as its OpenCelliD towers are", 
   assert.deepEqual(site.operators.map(({ name }) => name), [carrierName("73404")]);
 });
 
-test("the measured month reads as words", () => {
+test("the measured month reads as words in both languages", () => {
   const today = new Date(2026, 11, 13);
-  assert.equal(measuredWhen("2026-12", today), "Medido este mês");
-  assert.equal(measuredWhen("2026-10", today), "Medido em outubro de 2026");
-  assert.equal(measuredWhen("2025-12", today), "Medido em dezembro de 2025");
+  assert.deepEqual(measuredWhen("2026-12", today), { pt: "Medido este mês", en: "Measured this month" });
+  assert.deepEqual(measuredWhen("2026-10", today), { pt: "Medido em outubro de 2026", en: "Measured in October 2026" });
+  assert.deepEqual(measuredWhen("2025-12", today), { pt: "Medido em dezembro de 2025", en: "Measured in December 2025" });
 });

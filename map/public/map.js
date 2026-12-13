@@ -375,6 +375,16 @@ function towerPopup(site) {
   return root;
 }
 
+/** [text] (`{pt, en}`): the Portuguese, then the English in the page's `.en` style. */
+function bilingual(text) {
+  const root = document.createElement("span");
+  const en = document.createElement("span");
+  en.className = "en";
+  en.textContent = `· ${text.en}`;
+  root.append(`${text.pt} `, en);
+  return root;
+}
+
 /** The cell's carriers, one line each, best first, and when it was last measured. */
 function popup(cell) {
   const root = document.createElement("div");
@@ -385,12 +395,12 @@ function popup(cell) {
     swatch.style.background = colour(line.shade);
     const name = document.createElement("strong");
     name.textContent = line.name;
-    row.append(swatch, name, ` ${line.verdict}`);
+    row.append(swatch, name, bilingual(line.verdict));
     root.append(row);
   }
   const when = document.createElement("p");
   when.className = "when";
-  when.textContent = measuredWhen(cell.lastSeen, new Date());
+  when.append(bilingual(measuredWhen(cell.lastSeen, new Date())));
   root.append(when);
   return root;
 }
