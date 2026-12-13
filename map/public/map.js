@@ -8,6 +8,7 @@ import { OVERVIEW_RESOLUTIONS, TILE_RESOLUTION, TILE_ZOOM, overviewResolution, t
 import { tileLoader } from "./loader.js";
 import { carrierChoice, carrierChoices, siteKey, towerFeatures, towerLines } from "./towers.js";
 import { nearest, nearestLines } from "./nearest.js";
+import { padding } from "./padding.js";
 import { GLYPH_RANGES, MAX_FILES, TILE_BYTES, saveArea, savedAreas, tileCount, tileRanges, tileUrls } from "./offline.js";
 
 const BUCKET = "cellsignalmapper-a9da1.firebasestorage.app";
@@ -209,20 +210,9 @@ const way = (here, found, shade) => [
   { type: "Feature", properties: { colour: colour(shade) }, geometry: { type: "Point", coordinates: [found.lng, found.lat] } },
 ];
 
-/**
- * Room around fitted bounds that keeps them clear of the panel, beside it or below it, whichever
- * leaves more of the map. Where that is less than 100 px across, a small margin all round, and
- * the panel covers part of the way.
- */
+/** Room around fitted bounds that keeps them clear of the panel as it is now. */
 function clearOfPanel() {
-  const { right, bottom } = panel.getBoundingClientRect();
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  const room = { top: 40, right: 40, bottom: 40, left: 40 };
-  if ((width - right) * height > width * (height - bottom)) room.left = right + 20;
-  else room.top = bottom + 20;
-  const fits = width - room.left - room.right >= 100 && height - room.top - room.bottom >= 100;
-  return fits ? room : 30;
+  return padding(panel.getBoundingClientRect(), window.innerWidth, window.innerHeight);
 }
 
 /**

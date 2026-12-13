@@ -8,7 +8,7 @@ export const SHELL_CACHE = "shell";
 /** The page's files, relative to the page, and the libraries index.html loads. */
 export const SHELL = [
   "./", "manifest.webmanifest", "icon.svg", "tower.svg", "carriers.json",
-  "map.js", "label.js", "describe.js", "tiles.js", "loader.js", "towers.js", "nearest.js", "offline.js",
+  "map.js", "label.js", "describe.js", "tiles.js", "loader.js", "towers.js", "nearest.js", "padding.js", "offline.js",
   "https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css",
   "https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js",
   "https://unpkg.com/h3-js@4.5.0/dist/h3-js.umd.js",
