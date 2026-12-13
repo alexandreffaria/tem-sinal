@@ -100,27 +100,32 @@ test("a phone in a forest gets less signal than one in the open the same distanc
   assert.ok((forest.get(north(-3000)) ?? 0) < cells.get(north(-3000)).Vivo);
 });
 
-test("the land cover is read from a tiled, deflated GeoTIFF of one byte per pixel", () => {
-  // A made-up 4 by 4 grid of 1-degree pixels from 20° S, 10° W, in four tiles of 2 by 2, each
-  // pixel's class ten times its row plus its column; the values that don't fit in a tag follow it.
-  const tiles = [0, 1, 2, 3].map((t) => deflateSync(Buffer.from([0, 1, 2, 3].map((p) =>
-    (2 * Math.floor(t / 2) + Math.floor(p / 2)) * 10 + 2 * (t % 2) + (p % 2)))));
-  const tags = [[256, 3, [4]], [257, 3, [4]], [258, 3, [8]], [259, 3, [8]], [277, 3, [1]], [322, 3, [2]],
-    [323, 3, [2]], [324, 4, []], [325, 4, tiles.map((tile) => tile.length)], [33550, 12, [1, 1, 0]],
-    [33922, 12, [0, 0, 0, -10, -16, 0]]];
-  const ifd = Buffer.alloc(2 + 12 * tags.length + 4);
+// A made-up 4 by 4 grid of 1-degree pixels from 20° S, 10° W, in four tiles of 2 by 2, each pixel's
+// class ten times its row plus its column. The tag values that don't fit in a tag follow the
+// directory, and the tiles come last, so cutting the end off cuts the last tile.
+function geoTiffBytes({ compression = 8, pixels = 4, omit } = {}) {
+  const tiles = [0, 1, 2, 3].map((t) => {
+    const tile = Buffer.from([0, 1, 2, 3].slice(0, pixels).map((p) =>
+      (2 * Math.floor(t / 2) + Math.floor(p / 2)) * 10 + 2 * (t % 2) + (p % 2)));
+    return compression === 8 ? deflateSync(tile) : tile;
+  });
+  const size = { 3: 2, 4: 4, 12: 8 };
+  const tags = (start) => [[256, 3, [4]], [257, 3, [4]], [258, 3, [8]], [259, 3, [compression]], [277, 3, [1]],
+    [322, 3, [2]], [323, 3, [2]], [324, 4, tiles.map((tile) => (start += tile.length) - tile.length)],
+    [325, 4, tiles.map((tile) => tile.length)], [33550, 12, [1, 1, 0]], [33922, 12, [0, 0, 0, -10, -16, 0]]]
+    .filter(([tag]) => tag !== omit);
+  const ifd = Buffer.alloc(2 + 12 * tags(0).length + 4);
+  const values = tags(0).reduce((sum, [, type, list]) => sum + (list.length * size[type] > 4 ? list.length * size[type] : 0), 0);
   let end = 8 + ifd.length;
-  tags[7][2] = tiles.map((tile) => (end += tile.length) - tile.length);
-  const after = [...tiles];
-  ifd.writeUInt16LE(tags.length, 0);
-  tags.forEach(([tag, type, values], i) => {
-    const size = { 3: 2, 4: 4, 12: 8 }[type];
-    const bytes = Buffer.alloc(values.length * size);
-    values.forEach((value, k) => (size === 2 ? bytes.writeUInt16LE(value, 2 * k)
-      : size === 4 ? bytes.writeUInt32LE(value, 4 * k) : bytes.writeDoubleLE(value, 8 * k)));
+  const after = [];
+  ifd.writeUInt16LE(tags(0).length, 0);
+  tags(end + values).forEach(([tag, type, list], i) => {
+    const bytes = Buffer.alloc(list.length * size[type]);
+    list.forEach((value, k) => (size[type] === 2 ? bytes.writeUInt16LE(value, 2 * k)
+      : size[type] === 4 ? bytes.writeUInt32LE(value, 4 * k) : bytes.writeDoubleLE(value, 8 * k)));
     ifd.writeUInt16LE(tag, 2 + 12 * i);
     ifd.writeUInt16LE(type, 4 + 12 * i);
-    ifd.writeUInt32LE(values.length, 6 + 12 * i);
+    ifd.writeUInt32LE(list.length, 6 + 12 * i);
     if (bytes.length <= 4) bytes.copy(ifd, 10 + 12 * i);
     else {
       ifd.writeUInt32LE(end, 10 + 12 * i);
@@ -128,17 +133,56 @@ test("the land cover is read from a tiled, deflated GeoTIFF of one byte per pixe
       end += bytes.length;
     }
   });
+  return Buffer.concat([Buffer.from([0x49, 0x49, 42, 0, 8, 0, 0, 0]), ifd, ...after, ...tiles]);
+}
+
+/** The reader of [bytes] written to cover.tif in a temp folder, passed to [check]. */
+function withGeoTiff(bytes, check) {
   const folder = mkdtempSync(join(tmpdir(), "estimate-"));
   try {
     const path = join(folder, "cover.tif");
-    writeFileSync(path, Buffer.concat([Buffer.from([0x49, 0x49, 42, 0, 8, 0, 0, 0]), ifd, ...after]));
-    const cover = geoTiff(path);
-    assert.equal(cover(-16.5, -9.5), 0);
-    assert.equal(cover(-16.5, -6.5), 3);
-    assert.equal(cover(-18.5, -8.5), 21);
-    assert.equal(cover(-19.5, -6.5), 33);
-    assert.throws(() => cover(-20.5, -9.5));
+    writeFileSync(path, bytes);
+    check(() => geoTiff(path));
   } finally {
     rmSync(folder, { recursive: true });
+  }
+}
+
+test("the land cover is read from a tiled, deflated or undeflated GeoTIFF of one byte per pixel", () => {
+  for (const compression of [1, 8]) {
+    withGeoTiff(geoTiffBytes({ compression }), (open) => {
+      const cover = open();
+      assert.equal(cover(-16.5, -9.5), 0);
+      assert.equal(cover(-16.5, -6.5), 3);
+      assert.equal(cover(-18.5, -8.5), 21);
+      assert.equal(cover(-19.5, -6.5), 33);
+      assert.throws(() => cover(-20.5, -9.5), /outside it/);
+      assert.throws(() => cover(-15.5, -9.5), /outside it/);
+    });
+  }
+});
+
+test("a point on the GeoTIFF's south edge reads its last row", () => {
+  withGeoTiff(geoTiffBytes(), (open) => assert.equal(open()(-20, -9.5), 30));
+});
+
+test("a GeoTIFF cut short throws, naming the file, instead of reading zeros", () => {
+  const bytes = geoTiffBytes({ compression: 1 });
+  withGeoTiff(bytes.subarray(0, bytes.length - 1), (open) => {
+    const cover = open();
+    assert.equal(cover(-16.5, -9.5), 0);
+    assert.throws(() => cover(-19.5, -6.5), /cover\.tif: ends before byte/);
+  });
+  withGeoTiff(bytes.subarray(0, 6), (open) => assert.throws(open, /cover\.tif: ends before byte 8/));
+});
+
+test("a tile that inflates to fewer bytes than its pixels throws, naming the file", () => {
+  withGeoTiff(geoTiffBytes({ pixels: 3 }), (open) =>
+    assert.throws(() => open()(-16.5, -9.5), /cover\.tif: tile 0 is 3 bytes, not 4/));
+});
+
+test("a GeoTIFF missing a tag it needs throws, naming the file and the tag", () => {
+  for (const tag of [256, 257, 323, 324, 325, 33550, 33922]) {
+    withGeoTiff(geoTiffBytes({ omit: tag }), (open) => assert.throws(open, new RegExp(`cover\\.tif: no tag ${tag}$`)));
   }
 });
