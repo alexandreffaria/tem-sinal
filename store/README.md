@@ -1,7 +1,9 @@
 # Play Store images
 
-The images for the Google Play listing of Com Sinal (`br.com.comsinal`), in Portuguese
-(Brazil), the listing's default language. `scripts/store-assets.sh` renders them all again.
+The images for the Google Play listing of Com Sinal (`br.com.comsinal`) in its two languages.
+Portuguese (Brazil), the default language, has its images here in `store/`; English (United
+States), a translation of the listing, has its images and its text in `store/en-US/`.
+`scripts/store-assets.sh` renders both sets of images again.
 
 | File | Size | Play Console field |
 |---|---|---|
@@ -24,7 +26,22 @@ tablet screenshots; the listing works without them.
 
 The captions and the tagline say what the app and the map do today. The map is the public web page
 (<https://comsinal.com.br/>), not part of the app, so its screenshots show it
-in a browser with that address and their captions say "no mapa do site".
+in a browser with that address and their captions say "no mapa do site" ("on the website's map").
+
+## The English listing
+
+In Play Console, on the Main store listing, add your own translation (Manage translations) for
+English (United States) – en-US, and fill it in from here:
+
+| Source | Play Console field (en-US) |
+|---|---|
+| `en-US/listing.md` | App name, Short description and Full description |
+| `en-US/feature-1024x500.png` | Feature graphic |
+| `en-US/phone-1.png` to `en-US/phone-6.png` | Phone screenshots, in order, the same scenes as the Portuguese ones |
+
+The icon has no words, so the translation keeps the default listing's `icon-512.png`. The English
+app screens are the app in English; the map screenshots are the same for both languages: the map page
+labels its controls in both.
 
 ## Where the pictures come from
 
@@ -46,4 +63,5 @@ The icon is the app's launcher icon, the map's mark: the favicon's signal bars, 
 
 Run `scripts/store-assets.sh` from the repository root. It needs what `scripts/check.sh` needs,
 Google Chrome (`CHROME` names another Chromium binary) and the internet, for the background map
-and the Inter font. It overwrites the PNGs in `store/`; look at each before committing.
+and the Inter font. It overwrites the PNGs in `store/` and `store/en-US/`; look at each before
+committing.

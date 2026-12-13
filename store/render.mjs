@@ -1,13 +1,14 @@
-// Renders the Play Store images into store/: the feature graphic and the phone screenshots, and
-// copies the icon. Usage: node store/render.mjs <folder with the app screens>, the folder
-// StoreScreensTest wrote the app screens and the launcher icon into; scripts/store-assets.sh runs
-// both. The map screenshots are the public map page served by map/serve.js with the made-up cells
+// Renders the Play Store images: the feature graphic and the phone screenshots of each listing,
+// the Portuguese one into store/ and the English one into store/en-US/, and copies the icon into
+// store/. Usage: node store/render.mjs <folder with the app screens>, the folder StoreScreensTest
+// wrote the launcher icon and a subfolder of app screens per listing into; scripts/store-assets.sh
+// runs both. The map screenshots are the public map page served by map/serve.js with the made-up cells
 // of store/fixtures.mjs; the background map comes from OpenFreeMap, so this needs the internet.
 import { spawn } from "node:child_process";
-import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launch } from "./chrome.mjs";
@@ -27,6 +28,37 @@ const MAP_URL = "comsinal.com.br";
  */
 const PHONE = { width: 400, height: 816, scale: 3 };
 
+/**
+ * Each listing: its Play language code, the folder in store/ its images go to, the feature
+ * graphic's tagline and the six screenshots' captions, in order. The map page is the same for both.
+ */
+const LISTINGS = [
+  {
+    lang: "pt-BR", folder: "",
+    tagline: "Grave o sinal na trilha.<br>Veja cada operadora<br>no mapa do site.",
+    captions: [
+      "Grave o sinal na trilha, mesmo sem internet",
+      "No mapa do site, veja onde cada operadora pega",
+      "Compare as operadoras em cada trecho",
+      "Olhe a região toda antes de sair",
+      "Apague suas gravações quando quiser",
+      "O app lembra: comece a gravar longe de casa",
+    ],
+  },
+  {
+    lang: "en-US", folder: "en-US",
+    tagline: "Record the signal on the trail.<br>See each carrier<br>on the website's map.",
+    captions: [
+      "Record the signal on the trail, even offline",
+      "On the website's map, see where each carrier has signal",
+      "Compare the carriers on every stretch",
+      "Check the whole area before you go",
+      "Delete your recordings whenever you want",
+      "The app reminds you: start recording away from home",
+    ],
+  },
+];
+
 /** The signal bars of the map page's favicon, white on blue: the app's mark. */
 const bars = (fill) => `
   <g fill="${fill}">
@@ -37,8 +69,8 @@ const bars = (fill) => `
 const FONT = `<link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&display=block" rel="stylesheet">`;
 
-function html(width, height, body, style = "") {
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">${FONT}<style>
+function html(lang, width, height, body, style = "") {
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">${FONT}<style>
     * { box-sizing: border-box; }
     html, body { margin: 0; width: ${width}px; height: ${height}px; overflow: hidden; }
     body { font-family: Inter, sans-serif; }
@@ -54,7 +86,8 @@ function honeycomb() {
     `<i style="left:${i * (w + gap) - (r % 2) * (w + gap) / 2}px; top:${r * (0.75 * h + gap)}px; background:${colours[c]}"></i>`)).join("");
 }
 
-const FEATURE = html(1024, 500, `
+/** The feature graphic, with [tagline] under the name, in [lang]. */
+const feature = (lang, tagline) => html(lang, 1024, 500, `
   <svg class="ridge" viewBox="0 0 1024 170" preserveAspectRatio="none">
     <path d="M0 110 L150 40 L230 80 L380 0 L520 70 L600 45 L760 110 L870 60 L1024 100 L1024 170 L0 170 Z" fill="#1f5f8f"/>
     <path d="M0 140 L120 105 L300 150 L470 95 L640 140 L820 110 L1024 145 L1024 170 L0 170 Z" fill="#174a70"/>
@@ -62,7 +95,7 @@ const FEATURE = html(1024, 500, `
   <div class="hexes">${honeycomb()}</div>
   <div class="text">
     <h1><svg viewBox="0 0 16 16">${bars("#fff")}</svg>Com Sinal</h1>
-    <p>Grave o sinal na trilha.<br>Veja cada operadora<br>no mapa do site.</p>
+    <p>${tagline}</p>
   </div>`, `
   body { background: linear-gradient(160deg, #3d93cf, ${BLUE} 60%, #2672a8); color: #fff; position: relative; }
   .ridge { position: absolute; left: 0; bottom: 0; width: 1024px; height: 170px; }
@@ -80,13 +113,13 @@ const STATUS = `<span>10:00</span><span class="icons"><svg viewBox="0 0 16 16">$
   <rect x="4" y="4" width="11" height="6" rx="1" fill="currentColor"/><rect x="21" y="5" width="2" height="4" rx="1" fill="currentColor"/></svg></span>`;
 
 /**
- * A 1080 x 1920 screenshot: [caption] over a phone showing [screen]; [dialog] over it with the
+ * A 1080 x 1920 screenshot in [lang]: [caption] over a phone showing [screen]; [dialog] over it with the
  * scrim when given, centred on the screen below the status bar, as the app centres it; in a
  * browser with the map's address when [browser].
  */
-function framed(caption, screen, { dialog, browser } = {}) {
+function framed(lang, caption, screen, { dialog, browser } = {}) {
   const url = (file) => pathToFileURL(file).href;
-  return html(1080, 1920, `
+  return html(lang, 1080, 1920, `
     <h2>${caption}</h2>
     <div class="phone"><div class="glass">
       <div class="status">${STATUS}</div>
@@ -119,11 +152,12 @@ function framed(caption, screen, { dialog, browser } = {}) {
 
 /** Renders [page] at [width] x [height] and writes it to store/[name]. */
 async function shoot(chrome, work, name, width, height, page) {
-  const file = join(work, `${name}.html`);
+  const file = join(work, "page.html");
   await writeFile(file, page);
   await chrome.viewport(width, height, 1);
   await chrome.open(pathToFileURL(file).href);
   await chrome.evaluate("document.fonts.ready.then(() => Promise.all([...document.images].map((i) => i.decode())))");
+  await mkdir(dirname(join(here, name)), { recursive: true });
   await writeFile(join(here, name), await chrome.png());
 }
 
@@ -167,18 +201,22 @@ async function main() {
     await writeFile(join(work, "map-popup.png"), await chrome.png());
 
     await copyFile(join(screens, "icon.png"), join(here, "icon-512.png"));
-    await shoot(chrome, work, "feature-1024x500.png", 1024, 500, FEATURE);
-    const app = (name) => join(screens, `${name}.png`);
     const map = (name) => join(work, `${name}.png`);
-    const phones = [
-      framed("Grave o sinal na trilha, mesmo sem internet", app("logging")),
-      framed("No mapa do site, veja onde cada operadora pega", map("map-in"), { browser: true }),
-      framed("Compare as operadoras em cada trecho", map("map-popup"), { browser: true }),
-      framed("Olhe a região toda antes de sair", map("map-out"), { browser: true }),
-      framed("Apague suas gravações quando quiser", app("recordings"), { dialog: app("recordings-dialog") }),
-      framed("O app lembra: comece a gravar longe de casa", app("first-log"), { dialog: app("first-log-dialog") }),
-    ];
-    for (const [i, page] of phones.entries()) await shoot(chrome, work, `phone-${i + 1}.png`, 1080, 1920, page);
+    for (const { lang, folder, tagline, captions } of LISTINGS) {
+      const app = (name) => join(screens, lang, `${name}.png`);
+      const scenes = [
+        [app("logging")],
+        [map("map-in"), { browser: true }],
+        [map("map-popup"), { browser: true }],
+        [map("map-out"), { browser: true }],
+        [app("recordings"), { dialog: app("recordings-dialog") }],
+        [app("first-log"), { dialog: app("first-log-dialog") }],
+      ];
+      await shoot(chrome, work, join(folder, "feature-1024x500.png"), 1024, 500, feature(lang, tagline));
+      for (const [i, [screen, options]] of scenes.entries()) {
+        await shoot(chrome, work, join(folder, `phone-${i + 1}.png`), 1080, 1920, framed(lang, captions[i], screen, options));
+      }
+    }
   } finally {
     await chrome?.close();
     server.kill();
