@@ -87,7 +87,14 @@ jobs:
           done > networks.wiki
           cells=()
           if [ -f cell_towers.csv.gz ]; then cells=(cell_towers.csv.gz); fi
-          unzip -p estacoes_smp.zip | node towers.js public/towers public/carriers.json networks.wiki "${cells[@]}"
+          # A heap out of memory while reading OpenCelliD's file kills node, which towers.js can't
+          # catch; the build then runs again with Anatel's sites only.
+          if ! unzip -p estacoes_smp.zip | node towers.js public/towers public/carriers.json networks.wiki "${cells[@]}"; then
+            if [ ${#cells[@]} -eq 0 ]; then exit 1; fi
+            echo "::warning::The build with OpenCelliD's cells failed; the tower files hold Anatel's sites only"
+            rm -rf public/towers
+            unzip -p estacoes_smp.zip | node towers.js public/towers public/carriers.json networks.wiki
+          fi
           du -sh public/towers
           rm estacoes_smp.zip networks.wiki
 
