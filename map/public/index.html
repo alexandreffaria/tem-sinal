@@ -4,7 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Com Sinal</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='%232c7bb6'%3E%3Crect x='1' y='11' width='3' height='4' rx='.5'/%3E%3Crect x='5' y='8' width='3' height='7' rx='.5'/%3E%3Crect x='9' y='5' width='3' height='10' rx='.5'/%3E%3Crect x='13' y='1' width='2.5' height='14' rx='.5'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#2c7bb6">
   <meta name="description" content="Onde cada operadora tem sinal, medido por quem usa o app Com Sinal. Where each carrier has signal, measured by the people who use the Com Sinal app.">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
@@ -50,9 +52,13 @@
     .note { font-size: 13px; margin: 6px 0 0; max-width: 280px; }
     .tower { flex: none; width: 14px; height: 18px; }
     .panel label.toggle { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 13px; color: var(--text); }
-    #nearest { display: block; margin: 8px 0 0; font: inherit; font-size: 14px; padding: 6px 12px; border: none; border-radius: 6px; background: var(--signal-3); color: #fff; cursor: pointer; }
-    #nearest .en { color: rgba(255, 255, 255, 0.8); }
-    #nearest:disabled { opacity: 0.6; cursor: default; }
+    #nearest, #save { display: block; margin: 8px 0 0; font: inherit; font-size: 14px; padding: 6px 12px; border: none; border-radius: 6px; background: var(--signal-3); color: #fff; cursor: pointer; }
+    #nearest .en, #save .en { color: rgba(255, 255, 255, 0.8); }
+    #nearest:disabled, #save:disabled { opacity: 0.6; cursor: default; }
+    #save-result:empty { display: none; }
+    #saved summary { margin-top: 8px; font-size: 13px; cursor: pointer; }
+    #saved ul { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; }
+    #saved li { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
     .privacy { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); }
     #status:empty { display: none; }
     #status {
@@ -87,6 +93,13 @@
     <label class="toggle"><input type="checkbox" id="towers" checked> Mostrar torres <span class="en">· Show towers</span></label>
     <button id="nearest" type="button">Sinal mais perto <span class="en">· Nearest signal</span></button>
     <p id="nearest-result" class="note" role="status" hidden></p>
+    <button id="save" type="button" disabled>Salvar esta área <span class="en">· Save this area</span></button>
+    <p id="save-result" class="note" role="status"></p>
+    <details id="saved" hidden>
+      <summary>Áreas salvas <span class="en">· Saved areas</span></summary>
+      <ul></ul>
+      <p class="note">Abrem sem conexão. O navegador pode apagá-las se faltar espaço no celular. <span class="en">· They open with no connection. The browser can clear them if the phone runs low on space.</span></p>
+    </details>
     <p id="zoomed-out" class="note" hidden>Cada hexágono mostra o melhor que algum ponto medido dentro dele teve. Aproxime para ver cada ponto. <span class="en">· Each hexagon shows the best any measured spot inside it had. Zoom in to see each spot.</span></p>
     <a class="privacy" href="privacy.html">Privacidade · Privacy</a>
   </div>

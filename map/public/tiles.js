@@ -18,6 +18,9 @@ export const TILE_ZOOM = 10;
  */
 const OVERVIEW_ZOOMS = [[6, 8], [5, 6.5], [4, 5], [3, -Infinity]];
 
+/** The overview's resolutions, finest first. */
+export const OVERVIEW_RESOLUTIONS = OVERVIEW_ZOOMS.map(([resolution]) => resolution);
+
 /** The overview resolution to show at [zoom], or null from TILE_ZOOM on. */
 export function overviewResolution(zoom) {
   if (zoom >= TILE_ZOOM) return null;
