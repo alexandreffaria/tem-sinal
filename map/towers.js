@@ -123,7 +123,7 @@ export function networkNames(wikitext) {
 
 /**
  * Collects Anatel's rows (objects keyed by the CSV's header) into sites, one per position: each
- * site's operators, best known first, with the generations and bands (MHz) each one licenses there.
+ * site's operators, sorted by name, with the generations and bands (MHz) each one licenses there.
  */
 export function anatel() {
   const sites = new Map();
@@ -148,7 +148,7 @@ export function anatel() {
       for (const { lat, lng, operators } of sites.values()) {
         yield {
           lat, lng, source: "Anatel",
-          operators: [...operators].sort(([a], [b]) => a.localeCompare(b)).map(([name, { generations, bands }]) => ({
+          operators: [...operators].sort(([a], [b]) => a.localeCompare(b, "pt-BR")).map(([name, { generations, bands }]) => ({
             name, generations: [...generations].sort(), bands: [...bands].sort((a, b) => a - b),
           })),
         };
@@ -196,7 +196,7 @@ export function opencellid(names) {
       }
       for (const [hexagon, operators] of hexagons) {
         const [lat, lng] = h3.cellToLatLng(hexagon);
-        yield { lat: round(lat), lng: round(lng), source: "OpenCelliD", operators: operators.sort((a, b) => a.name.localeCompare(b.name)) };
+        yield { lat: round(lat), lng: round(lng), source: "OpenCelliD", operators: operators.sort((a, b) => a.name.localeCompare(b.name, "pt-BR")) };
       }
     },
   };
