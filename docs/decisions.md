@@ -20,8 +20,9 @@ cells: ITU-R M.2292's macro rural site (30 dBm EIRP per reference signal, three 
 ITU-R F.1336 pattern tilted 3° down, the phone assumed 30° off the nearest sector's axis, -3 dBi
 phone antenna, 4 dB body loss), and a fade margin so the level holds in 90% of places, the share
 the map asks of measured readings: 1.28 times 3GPP TR 38.901's 8 dB rural shadow fading. There is
-no loss for vegetation or buildings at the phone, for want of land-cover data per cell; the fade
-margin stands in for it. Each operator counts on the lowest band it licenses at a site, out to 30 km. It writes one
+no clutter loss: nothing for vegetation or buildings at the phone, for want of land-cover data per
+cell. Against measured cells, all within 5 km of a tower, it still said signal in every cell
+measured emergency-only (#332). Each operator counts on the lowest band it licenses at a site, out to 30 km. It writes one
 file per map tile of the cells with an estimated level, never mixed with measured cells. It is
 still a guess: where the map shows it, it is off by default, labelled "estimativa", and drawn
 under measured cells. No elevation data is committed.

@@ -103,7 +103,7 @@ function elevationDb(x) {
  * The gain in dB, relative to the main beam, of a sector antenna toward a phone [elevation]
  * degrees above the horizontal at the antenna (negative below it) and SECTOR_OFFSET_DEG off its
  * axis: the peak side-lobe pattern of ITU-R F.1336 (recommends 3.1.1), tilted down TILT_DEG
- * electrically (recommends 2.5).
+ * electrically (recommends 3.5, which applies equation (1e) of recommends 2.5).
  */
 export function sectorGainDb(elevation) {
   const above = elevation + TILT_DEG;
