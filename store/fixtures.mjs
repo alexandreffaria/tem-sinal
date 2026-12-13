@@ -1,7 +1,8 @@
 // Made-up public cells for the store screenshots of the map: trails invented through the Serra do
 // Mar forest west of Rio de Janeiro, where no one lives, with invented counts for three carriers.
 // Seeded, so every run writes the same files. The files have the shape the aggregate function
-// publishes: tiles/<res-5 cell>.json and overview/<resolution>.json.
+// publishes: tiles/<res-5 cell>.json and overview/<resolution>.json, and carriers.json names the
+// three carriers as the map page's build does.
 import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -13,7 +14,7 @@ const h3 = createRequire(import.meta.url)("../map/node_modules/h3-js");
 /** The resolution of a public cell, a hexagon about 50 m across. */
 const CELL_RESOLUTION = 11;
 const OVERVIEW_RESOLUTIONS = [3, 4, 5, 6];
-const CARRIERS = ["72402", "72405", "72406"]; // TIM, Claro, Vivo
+const CARRIERS = { "72402": "TIM", "72405": "Claro", "72406": "Vivo" };
 
 /**
  * Each trail: where it starts, its first heading in degrees, and per carrier how good the signal is
@@ -84,7 +85,7 @@ export function cells() {
       if (out.has(cell)) return;
       const along = i / (points.length - 1);
       const carriers = {};
-      for (const plmn of CARRIERS) {
+      for (const plmn of Object.keys(CARRIERS)) {
         const [from, to] = quality[plmn];
         carriers[plmn] = counts(from + (to - from) * along + Math.sin(along * 9 + plmn.length) * 0.15, next);
       }
@@ -94,9 +95,11 @@ export function cells() {
   return [...out.values()];
 }
 
-/** Writes the tiles and the overview of [cells()] into [dir], as the page fetches them. */
+/** Writes the tiles and the overview of [cells()], and the carriers' names, into [dir], as the page fetches them. */
 export async function writeFixtures(dir) {
   const all = cells();
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "carriers.json"), JSON.stringify(CARRIERS));
   await mkdir(join(dir, "tiles"), { recursive: true });
   await mkdir(join(dir, "overview"), { recursive: true });
   const byTile = Map.groupBy(all, (cell) => h3.cellToParent(cell.h3, TILE_RESOLUTION));

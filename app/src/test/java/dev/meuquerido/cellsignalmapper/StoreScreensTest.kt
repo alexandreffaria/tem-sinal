@@ -11,33 +11,61 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import java.io.File
+import java.util.Locale
 import java.util.TimeZone
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.ParameterizedRobolectricTestRunner.Parameters
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
 /**
- * Renders the app screens the Play Store screenshots show, in Portuguese, from made-up state:
- * invented readings and recordings. With the system property
- * `storeScreens` set to a folder (`-PstoreScreens=<folder>`, as `scripts/store-assets.sh` passes),
- * writes each screen there as `<name>.png`, and the dialog over it as `<name>-dialog.png`; and the
- * launcher icon as `icon.png`, for the store's icon.
+ * Renders the app screens the Play Store screenshots show, once for each store listing's language
+ * ([listing], a Play language code such as `pt-BR`), from made-up state: invented readings and
+ * recordings. With the system property `storeScreens` set to a folder (`-PstoreScreens=<folder>`,
+ * as `scripts/store-assets.sh` passes), writes each screen into its subfolder `<listing>` as
+ * `<name>.png`, and the dialog over it as `<name>-dialog.png`; and the launcher icon, which has no
+ * words, into the folder itself as `icon.png`, for the store's icon.
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "pt-rBR-w400dp-h866dp-xxhdpi")
-class StoreScreensTest {
-    @get:Rule
+@Config(sdk = [36], qualifiers = "w400dp-h866dp-xxhdpi")
+class StoreScreensTest(private val listing: String) {
+    companion object {
+        @JvmStatic
+        @Parameters(name = "{0}")
+        fun listings() = listOf("pt-BR", "en-US")
+    }
+
+    private val locale = Locale.forLanguageTag(listing)
+
+    private val defaultLocale = Locale.getDefault()
+
+    /** Puts the app in the listing's language before the compose rule starts the activity. */
+    @get:Rule(order = 0)
+    val language = object : ExternalResource() {
+        override fun before() {
+            RuntimeEnvironment.setQualifiers("+${locale.language}-r${locale.country}")
+            Locale.setDefault(locale)
+        }
+
+        override fun after() {
+            Locale.setDefault(defaultLocale)
+        }
+    }
+
+    @get:Rule(order = 1)
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private val out = System.getProperty("storeScreens")?.let(::File)
+    private val root = System.getProperty("storeScreens")?.let(::File)
 
     private val zone = TimeZone.getDefault()
 
@@ -86,12 +114,12 @@ class StoreScreensTest {
         windows.forEachIndexed { i, window ->
             val image = compose.runOnUiThread { draw(window) }
             if (i == 0) assertEquals(1200, image.width)
-            save(image, if (i == 0) name else "$name-dialog")
+            save(image, root?.resolve(listing), if (i == 0) name else "$name-dialog")
         }
     }
 
-    private fun save(image: Bitmap, name: String) {
-        val file = out?.resolve("$name.png") ?: return
+    private fun save(image: Bitmap, folder: File?, name: String) {
+        val file = folder?.resolve("$name.png") ?: return
         file.parentFile?.mkdirs()
         file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -153,6 +181,6 @@ class StoreScreensTest {
         // The tallest bar is white where the store icon had it, over an opaque sky.
         assertEquals(Color.WHITE, image.getPixel(352, 224))
         assertEquals(255, Color.alpha(image.getPixel(0, 0)))
-        save(image, "icon")
+        save(image, root, "icon")
     }
 }
