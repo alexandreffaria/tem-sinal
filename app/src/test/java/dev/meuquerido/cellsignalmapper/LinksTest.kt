@@ -1,5 +1,6 @@
 package dev.meuquerido.cellsignalmapper
 
+import android.location.Location
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
@@ -15,20 +16,24 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.Locale
 
-/** The web links on the main screen, with a [UriHandler] that records or refuses. */
+/**
+ * The web links on the main screen, with a [UriHandler] that records or refuses, and a made-up
+ * last known position or none.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "en-w400dp-h866dp")
 class LinksTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun show(handler: UriHandler) {
+    private fun show(handler: UriHandler, position: Location? = null) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             CompositionLocalProvider(LocalUriHandler provides handler) {
                 CellSignalMapperTheme {
-                    MainScreen(LoggerUiState(), null, {}, {}, {}, {})
+                    MainScreen(LoggerUiState(), null, {}, {}, {}, {}, { it(position) })
                 }
             }
         }
@@ -45,7 +50,32 @@ class LinksTest {
     }
 
     @Test
-    fun opensTheMapUrl() {
+    fun opensTheMapAtTheRoundedPosition() {
+        val opened = mutableListOf<String>()
+        val position = Location("test").apply {
+            latitude = -10.12345
+            longitude = -50.98765
+        }
+        show(recording(opened), position)
+
+        seeMap.performClick()
+
+        assertEquals(listOf("https://comsinal.com.br/#13/-10.123/-50.988"), opened)
+    }
+
+    @Test
+    fun mapUrlUsesAPointInEveryLocale() {
+        val default = Locale.getDefault()
+        Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+        try {
+            assertEquals("https://comsinal.com.br/#13/-10.123/-50.988", mapUrl(-10.12345, -50.98765))
+        } finally {
+            Locale.setDefault(default)
+        }
+    }
+
+    @Test
+    fun opensThePlainMapUrlWithoutAPosition() {
         val opened = mutableListOf<String>()
         show(recording(opened))
 
