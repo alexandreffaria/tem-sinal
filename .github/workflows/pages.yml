@@ -169,7 +169,8 @@ jobs:
       # Pages sometimes fails a deployment ("Deployment failed, try again later.") or leaves it
       # syncing past the timeout, and a deployment of the same commit minutes later succeeds. A
       # failed or timed-out deployment is cancelled by the action, so the artifact is deployed once
-      # more after a wait, with a longer timeout; the job fails only if that attempt fails too.
+      # more after a wait; the job fails only if that attempt fails too. The action caps its wait
+      # for a deployment at 10 minutes, whatever `timeout` says.
       - id: deployment
         continue-on-error: true
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
@@ -180,5 +181,3 @@ jobs:
       - id: retry
         if: ${{ steps.deployment.outcome == 'failure' }}
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
-        with:
-          timeout: 900000
