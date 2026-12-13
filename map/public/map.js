@@ -21,6 +21,8 @@ const STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const css = getComputedStyle(document.documentElement);
 const colour = (name) => css.getPropertyValue(`--${name}`).trim();
 
+const panel = document.querySelector(".panel");
+const foldButton = document.getElementById("fold");
 const select = document.getElementById("carrier");
 const zoomedOut = document.getElementById("zoomed-out");
 const status = document.getElementById("status");
@@ -30,6 +32,13 @@ const nearestResult = document.getElementById("nearest-result");
 const saveButton = document.getElementById("save");
 const saveResult = document.getElementById("save-result");
 const saved = document.getElementById("saved");
+
+/** Opens the panel or folds it to the carrier and nearest signal; only a narrow or short screen shows the fold. */
+function openPanel(open) {
+  panel.classList.toggle("open", open);
+  foldButton.setAttribute("aria-expanded", String(open));
+}
+foldButton.addEventListener("click", () => openPanel(!panel.classList.contains("open")));
 
 navigator.serviceWorker?.register("sw.js", { type: "module" });
 
@@ -206,12 +215,12 @@ const way = (here, found, shade) => [
  * the panel covers part of the way.
  */
 function clearOfPanel() {
-  const panel = document.querySelector(".panel").getBoundingClientRect();
+  const { right, bottom } = panel.getBoundingClientRect();
   const width = window.innerWidth;
   const height = window.innerHeight;
   const room = { top: 40, right: 40, bottom: 40, left: 40 };
-  if ((width - panel.right) * height > width * (height - panel.bottom)) room.left = panel.right + 20;
-  else room.top = panel.bottom + 20;
+  if ((width - right) * height > width * (height - bottom)) room.left = right + 20;
+  else room.top = bottom + 20;
   const fits = width - room.left - room.right >= 100 && height - room.top - room.bottom >= 100;
   return fits ? room : 30;
 }
@@ -223,6 +232,8 @@ function clearOfPanel() {
  * with no connection it searches what is already loaded.
  */
 async function showNearest(map) {
+  // Folded, the panel leaves the most room for the way; clearOfPanel measures it so.
+  openPanel(false);
   nearestButton.disabled = true;
   nearestResult.hidden = false;
   nearestResult.textContent = "Procurando sua posição… · Finding your position…";

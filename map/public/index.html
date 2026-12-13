@@ -67,6 +67,21 @@
       background: var(--panel); border-radius: 8px; padding: 8px 12px;
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
     }
+    #fold { display: none; }
+    /* On a phone, or any short screen, the panel folds to the title, the carrier and the fold
+       button, with the nearest-signal button and its result below them, so it covers little of
+       the map; the fold button opens the rest. */
+    @media (max-width: 600px), (max-height: 600px) {
+      .panel { max-height: calc(100% - 56px); overflow-y: auto; }
+      .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      .head h1, .head select { margin: 0; }
+      .head label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      #fold { display: block; font: inherit; font-size: 12px; padding: 4px 6px; border: 1px solid var(--muted); border-radius: 6px; background: none; color: var(--text); cursor: pointer; }
+      #fold::after { content: " ▾" / ""; }
+      #fold[aria-expanded="true"]::after { content: " ▴" / ""; }
+      .panel:not(.open) :is(.legend, .toggle, #save, #save-result, #saved, #zoomed-out, .privacy) { display: none; }
+      .panel.open .legend { margin-top: 8px; }
+    }
     .maplibregl-popup-content { font: 15px/1.4 system-ui, sans-serif; padding: 12px 14px; }
     .maplibregl-popup-content p { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
     .maplibregl-popup-content p.when { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
@@ -75,9 +90,12 @@
 <body>
   <div id="map"></div>
   <div class="panel">
-    <h1>Com Sinal</h1>
-    <label for="carrier">Operadora <span class="en">· Carrier</span></label>
-    <select id="carrier" disabled><option>—</option></select>
+    <div class="head">
+      <h1>Com Sinal</h1>
+      <label for="carrier">Operadora <span class="en">· Carrier</span></label>
+      <select id="carrier" disabled><option>—</option></select>
+      <button id="fold" type="button" aria-expanded="false">Legenda</button>
+    </div>
     <ul class="legend">
       <li>
         <span class="ramp">
