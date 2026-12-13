@@ -1,17 +1,19 @@
 // What the map says of a cell, in plain Portuguese: one line per carrier and when it was measured.
 import { coarseShade, shade } from "./label.js";
 
-/** Carrier names by PLMN (MCC 724, Brazil). */
-const CARRIERS = {
-  "72402": "TIM", "72403": "TIM", "72404": "TIM",
-  "72405": "Claro",
-  "72406": "Vivo", "72410": "Vivo", "72411": "Vivo", "72423": "Vivo",
-  "72416": "Oi", "72424": "Oi", "72431": "Oi",
-  "72432": "Algar", "72433": "Algar", "72434": "Algar",
-};
-
-/** The carrier's name, or "Outra operadora" for a PLMN not listed. */
-export const carrierName = (plmn) => CARRIERS[plmn] ?? "Outra operadora";
+/**
+ * Names carriers by PLMN from [names] (carriers.json, which map/towers.js writes). A PLMN not in
+ * it is "Outra operadora" with a number, the next one the first time it is named, so two such
+ * carriers never read alike and one always reads the same.
+ */
+export function carrierNamer(names) {
+  const unlisted = new Map();
+  return (plmn) => {
+    if (Object.hasOwn(names, plmn)) return names[plmn];
+    if (!unlisted.has(plmn)) unlisted.set(plmn, unlisted.size + 1);
+    return `Outra operadora ${unlisted.get(plmn)}`;
+  };
+}
 
 /** Every shade, best first, with what it means. */
 export const VERDICTS = {
@@ -27,11 +29,11 @@ export const VERDICTS = {
 const RANK = Object.keys(VERDICTS);
 
 /**
- * One line per carrier in [cell], best first: its shade, name and verdict. An overview cell
- * ([coarse]) is shaded by the best spot inside it, so its verdict says when only part of the
- * area has it.
+ * One line per carrier in [cell], best first: its shade, name (by [carrierName], from
+ * `carrierNamer`) and verdict. An overview cell ([coarse]) is shaded by the best spot inside it,
+ * so its verdict says when only part of the area has it.
  */
-export function carrierLines(cell, coarse) {
+export function carrierLines(cell, coarse, carrierName) {
   const lines = Object.entries(cell.carriers).map(([plmn, figures]) => {
     const which = coarse ? coarseShade(figures) : shade(figures);
     let verdict = VERDICTS[which];

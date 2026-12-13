@@ -30,6 +30,20 @@ requests carry the site's address as their Origin and Referer instead.
 
 Issue #288. Card: `20261213of3m` (choice: web-offline).
 
+## 2026-12-13: The map names carriers worldwide from Wikipedia's MCC/MNC tables
+
+The app goes worldwide (#276), so the map names every network by its PLMN from the list that
+already names the towers outside Brazil: Wikipedia's "Mobile network codes in ITU region" tables,
+whose text is under CC BY-SA 4.0 (the map credits "Operadoras: Wikipedia (CC BY-SA 4.0)"). The
+Pages workflow fetches their wikitext at build time, and `map/towers.js` turns it into one list:
+the brand, else the operator, of each PLMN, with the country in Portuguese after a name that
+networks of more than one country have ("Claro (Chile)"); Brazil's networks keep the names
+Anatel's sites have ("Algar", not "Algar Telecom") and no country. The towers use that list and
+the page loads it as `carriers.json`, so a tower's operator matches the carrier chosen on the
+map. A PLMN the list doesn't name is "Outra operadora" with a number, so two read differently.
+If the wikitext names no Brazilian network, the build fails and the published page stays as it
+was. Nothing from Wikipedia is committed but a short fixture for the local server.
+
 ## 2026-12-13: Towers outside Brazil come from OpenCelliD
 
 The owner wants towers worldwide (#277). Outside Brazil the map's towers come from OpenCelliD's

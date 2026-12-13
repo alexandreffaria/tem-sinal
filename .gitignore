@@ -19,5 +19,6 @@ play-account.json
 *.aab
 *.log
 
-# Built by the Pages workflow from Anatel's data, never committed.
+# Built by the Pages workflow from Anatel's, OpenCelliD's and Wikipedia's data, never committed.
 /map/public/towers/
+/map/public/carriers.json

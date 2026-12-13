@@ -52,9 +52,11 @@ jobs:
           restore-keys: opencellid-
 
       # The towers, one file per map tile: in Brazil, Anatel's licensed mobile base stations (open
-      # data); outside it, OpenCelliD's cells, with the networks named from Wikipedia's MCC/MNC
-      # tables. Without OpenCelliD's file the tower files hold Anatel's sites only.
-      - name: Build the tower files
+      # data); outside it, OpenCelliD's cells. Without OpenCelliD's file the tower files hold
+      # Anatel's sites only. The networks, the towers' and the map's carriers, are named from
+      # Wikipedia's MCC/MNC tables, written to carriers.json; with no Brazilian network named, the
+      # step fails and the published page stays as it was.
+      - name: Build the tower files and the carrier names
         working-directory: map
         # bash -o pipefail, so a failed unzip fails the step.
         shell: bash
@@ -81,15 +83,15 @@ jobs:
           for region in "2xx_(Europe)" "3xx_(North_America)" "4xx_(Asia)" "5xx_(Oceania)" "6xx_(Africa)" "7xx_(South_America)"; do
             curl -fsSL --retry 3 -A "ComSinal-map-build (https://github.com/alexandreffaria/tem-sinal)" \
               "https://en.wikipedia.org/w/index.php?title=Mobile_network_codes_in_ITU_region_${region}&action=raw" \
-              || echo "::warning::Wikipedia's network codes for ${region} not read; those networks are shown by code" >&2
+              || echo "::warning::Wikipedia's network codes for ${region} not read; those networks are left unnamed" >&2
           done > networks.wiki
           cells=()
-          if [ -f cell_towers.csv.gz ]; then cells=(cell_towers.csv.gz networks.wiki); fi
-          unzip -p estacoes_smp.zip | node towers.js public/towers "${cells[@]}"
+          if [ -f cell_towers.csv.gz ]; then cells=(cell_towers.csv.gz); fi
+          unzip -p estacoes_smp.zip | node towers.js public/towers public/carriers.json networks.wiki "${cells[@]}"
           du -sh public/towers
           rm estacoes_smp.zip networks.wiki
 
-      # Only the page and the tower files are published, not the local server, the fixtures or the tests.
+      # Only the page, the tower files and the carrier names are published, not the local server, the fixtures or the tests.
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: map/public

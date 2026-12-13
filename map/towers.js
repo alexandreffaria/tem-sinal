@@ -1,11 +1,14 @@
-// Builds the tower files the map fetches: in Brazil, Anatel's licensed mobile base stations; outside
-// it, OpenCelliD's crowd-located cells. Reads Estacoes_SMP.csv (from estacoes_smp.zip on Anatel's
-// open data) on stdin and, when given, OpenCelliD's cell_towers.csv.gz and the wikitext of
-// Wikipedia's "Mobile network codes in ITU region" pages, which name the networks. Writes one JSON
-// file per tile into the folder given as the first argument, as <tile>.json, each a list of sites.
-//   unzip -p estacoes_smp.zip | node towers.js public/towers [cell_towers.csv.gz networks.wiki]
-// OpenCelliD's part is left out, with a warning, when its files can't be read or the files would
-// be too big for GitHub Pages; Anatel's part is written either way.
+// Builds the tower files the map fetches and the carrier names it shows. The towers: in Brazil,
+// Anatel's licensed mobile base stations; outside it, OpenCelliD's crowd-located cells. Reads
+// Estacoes_SMP.csv (from estacoes_smp.zip on Anatel's open data) on stdin, the wikitext of
+// Wikipedia's "Mobile network codes in ITU region" pages, which name the networks, and, when
+// given, OpenCelliD's cell_towers.csv.gz. Writes one JSON file per tile into the folder given as
+// the first argument, as <tile>.json, each a list of sites, and the networks' names by PLMN into
+// the file given as the second.
+//   unzip -p estacoes_smp.zip | node towers.js public/towers public/carriers.json networks.wiki [cell_towers.csv.gz]
+// OpenCelliD's part is left out, with a warning, when its file can't be read or the files would be
+// too big for GitHub Pages; Anatel's part is written either way. Nothing is written when the
+// wikitext names no Brazilian network, so a failed download never publishes the map unnamed.
 import { createReadStream } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -69,22 +72,53 @@ const plain = (text) => text
   .replace(/\[\[(?:[^|\]]*\|)?([^\]]*)\]\]/g, "$1").replace(/\[https?:\/\/\S+ ([^\]]*)\]/g, "$1")
   .replace(/'{2,}/g, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 
+/** The name in a wikitext table cell, or "" for a placeholder the tables use ("No name", "Local", "test", "Unknown"). */
+const named = (cell) => {
+  const text = plain(cell);
+  return /^(no name|local|test|unknown)$/i.test(text) ? "" : text;
+};
+
+/** The name Anatel's sites give the Brazilian network Wikipedia calls [name] ("Algar Telecom" is "Algar"). */
+const anatelName = (name) =>
+  Object.values(OPERATORS).find((operator) => name.split(" ")[0].toLowerCase() === operator.toLowerCase()) ?? name;
+
+const COUNTRIES = new Intl.DisplayNames(["pt-BR"], { type: "region" });
+
+/** A country's name in Portuguese from its ISO code, or [fallback] for a code that isn't one ("GE-AB", "AU/CC/CX"). */
+function countryName(code, fallback) {
+  try {
+    return COUNTRIES.of(code);
+  } catch {
+    return fallback;
+  }
+}
+
 /**
- * Network names by "<MCC>-<MNC as a number>", from the rows of Wikipedia's MCC/MNC tables
- * ("| MCC || MNC || Brand || Operator || ..."): the brand, or the operator when there is none. The
- * first row of a code wins; OpenCelliD writes MNCs as numbers, so "01" and "001" are one code.
+ * Network names by PLMN (MCC and MNC as written: "72406", "310410"), from Wikipedia's MCC/MNC
+ * tables, their country headings ("==== [[Chile]] – CL ====") and rows ("| MCC || MNC || Brand ||
+ * Operator || ..."): the brand, or the operator when there is none; a PLMN with only placeholders
+ * is left out. The first row of a PLMN wins.
+ * Brazil's networks have the names Anatel's sites have. A name that networks of more than one
+ * country have is followed by the country, except in Brazil ("Claro", "Claro (Chile)").
  */
 export function networkNames(wikitext) {
-  const names = new Map();
+  const rows = new Map();
+  let country = "";
   for (const line of wikitext.split("\n")) {
+    const heading = /^={2,}(.*)\s–\s*([A-Z]{2}(?:[-/][A-Z]{2})*)\s*={2,}\s*$/.exec(line);
+    if (heading) country = countryName(heading[2], plain(heading[1]).replace(/\s*\(.*\)$/, ""));
     const row = /^\|\s*(\d{3})\s*\|\|\s*(\d{2,3})\s*\|\|(.*)$/.exec(line);
     if (!row) continue;
     const [brand = "", operator = ""] = row[3].split("||");
-    const name = plain(brand) || plain(operator);
-    const code = `${row[1]}-${Number(row[2])}`;
-    if (name && !names.has(code)) names.set(code, name);
+    const name = named(brand) || named(operator);
+    const brazil = row[1] === BRAZIL_MCC;
+    const plmn = row[1] + row[2];
+    if (name && !rows.has(plmn)) rows.set(plmn, { name: brazil ? anatelName(name) : name, country, brazil });
   }
-  return names;
+  const countries = new Map();
+  for (const { name, country } of rows.values()) countries.set(name, (countries.get(name) ?? new Set()).add(country));
+  return new Map([...rows].map(([plmn, { name, country, brazil }]) =>
+    [plmn, brazil || countries.get(name).size === 1 ? name : `${name} (${country})`]));
 }
 
 /**
@@ -130,6 +164,12 @@ export function anatel() {
  * OpenCelliD doesn't know a cell's band, so its sites list none.
  */
 export function opencellid(names) {
+  // OpenCelliD writes MNCs as numbers, so "01" and "001" are one code; the first PLMN listed wins.
+  const byCode = new Map();
+  for (const [plmn, name] of names) {
+    const code = `${plmn.slice(0, 3)}-${Number(plmn.slice(3))}`;
+    if (!byCode.has(code)) byCode.set(code, name);
+  }
   // "<hexagon>\t<operator>" to the operator's generations there, one bit each, in GENERATION_ORDER.
   const found = new Map();
   return {
@@ -141,7 +181,7 @@ export function opencellid(names) {
       const latitude = Number.parseFloat(lat);
       if (!(Math.abs(latitude) <= 90 && Math.abs(lng) <= 180)) return false;
       const code = `${mcc}-${Number(net)}`;
-      const key = `${h3.latLngToCell(latitude, lng, SITE_RESOLUTION)}\t${names.get(code) ?? `Operadora ${code}`}`;
+      const key = `${h3.latLngToCell(latitude, lng, SITE_RESOLUTION)}\t${byCode.get(code) ?? `Operadora ${code}`}`;
       found.set(key, (found.get(key) ?? 0) | (1 << generation));
       return true;
     },
@@ -214,12 +254,8 @@ async function readAnatel() {
   return [...sites.sites()];
 }
 
-/** OpenCelliD's sites outside Brazil, from its gzipped CSV, named from the wikitext in [namesFile]. */
-async function readOpenCelliD(cellsFile, namesFile) {
-  const names = networkNames(await readFile(namesFile, "utf8").catch((error) => {
-    warn(`Network names not read, operators outside Brazil are shown by code: ${error.message}`);
-    return "";
-  }));
+/** OpenCelliD's sites outside Brazil, from its gzipped CSV, named by [names]. */
+async function readOpenCelliD(cellsFile, names) {
   const sites = opencellid(names);
   const gunzip = createGunzip();
   createReadStream(cellsFile).on("error", (error) => gunzip.destroy(error)).pipe(gunzip);
@@ -230,17 +266,22 @@ async function readOpenCelliD(cellsFile, namesFile) {
     rows++;
     if (sites.add(line)) kept++;
   }
-  console.log(`OpenCelliD: ${rows} rows, ${kept} outside Brazil, ${names.size} network names`);
+  console.log(`OpenCelliD: ${rows} rows, ${kept} outside Brazil`);
   if (kept === 0) throw new Error("no cells outside Brazil");
   return [...sites.sites()];
 }
 
-async function main(out, cellsFile, namesFile) {
+async function main(out, carriersFile, namesFile, cellsFile) {
+  const names = networkNames(await readFile(namesFile, "utf8"));
+  console.log(`Wikipedia: ${names.size} networks`);
+  if (![...names.keys()].some((plmn) => plmn.startsWith(BRAZIL_MCC))) {
+    throw new Error("the network names name no Brazilian network");
+  }
   const fromAnatel = await readAnatel();
   let fromOpenCelliD = [];
   if (cellsFile) {
     try {
-      fromOpenCelliD = await readOpenCelliD(cellsFile, namesFile);
+      fromOpenCelliD = await readOpenCelliD(cellsFile, names);
     } catch (error) {
       warn(`OpenCelliD left out: ${error.message}`);
     }
@@ -253,8 +294,9 @@ async function main(out, cellsFile, namesFile) {
     written = await write(out, tiles, (site) => site.source === "Anatel");
   }
   console.log(`${written.sites} sites in ${out}, ${Math.round(written.bytes / 1e6)} MB`);
+  await writeFile(carriersFile, JSON.stringify(Object.fromEntries(names)));
   // A run that reads nothing (a changed file, a failed download) must not publish an empty layer.
   if (fromAnatel.length === 0) process.exitCode = 1;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main(process.argv[2] ?? "towers", process.argv[3], process.argv[4]);
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main(...process.argv.slice(2, 6));
