@@ -55,6 +55,7 @@
     #nearest, #save { display: block; margin: 8px 0 0; font: inherit; font-size: 14px; padding: 6px 12px; border: none; border-radius: 6px; background: var(--signal-3); color: #fff; cursor: pointer; }
     #nearest .en, #save .en { color: rgba(255, 255, 255, 0.8); }
     #nearest:disabled, #save:disabled { opacity: 0.6; cursor: default; }
+    #save[hidden] { display: none; }
     #save-result:empty { display: none; }
     #saved summary { margin-top: 8px; font-size: 13px; cursor: pointer; }
     #saved ul { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; }
@@ -111,8 +112,8 @@
     <label class="toggle"><input type="checkbox" id="towers" checked> Mostrar torres <span class="en">· Show towers</span></label>
     <button id="nearest" type="button">Sinal mais perto <span class="en">· Nearest signal</span></button>
     <p id="nearest-result" class="note" role="status" hidden></p>
-    <button id="save" type="button" disabled>Salvar esta área <span class="en">· Save this area</span></button>
-    <p id="save-result" class="note" role="status"></p>
+    <button id="save" type="button" disabled hidden>Salvar esta área <span class="en">· Save this area</span></button>
+    <p id="save-result" class="note" role="status" hidden></p>
     <details id="saved" hidden>
       <summary>Áreas salvas <span class="en">· Saved areas</span></summary>
       <ul></ul>
