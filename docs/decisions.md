@@ -5,6 +5,18 @@ Issue numbers here written before the move to tem-sinal are the archive's,
 
 Settled decisions, newest first. Each links the president card it came from (`decisions/`).
 
+## 2026-12-13: Com Sinal is published everywhere but the EU, EEA, UK and Switzerland
+
+The first production release (1.0.1073, 2026-12-11) targeted Brazil only, under the LGPD alone.
+The owner then asked for the app and its towers worldwide. Play now targets every country except
+the EU, the EEA, the UK and Switzerland: the GDPR's would bring an EU and a UK representative
+(art. 27) and more legal text, worth a lawyer's look, which can be added later. The privacy page
+and the app's texts no longer name only the LGPD: consent is the basis wherever people are, they
+can ask for access, correction and deletion, withdraw consent and complain to their own data
+protection authority, and the LGPD and the ANPD are named for Brazil. Play applies the same
+targeting to the unused open-testing track; the closed test keeps its own 178 countries. Decided
+by the owner on card `20261213wd9p` (#275).
+
 ## 2026-12-13: The map's towers come from Anatel's licensed stations
 
 The map's towers are Anatel's licensed mobile base stations (SMP), from its open data
@@ -24,13 +36,6 @@ optimization list, where the person allows it; logging runs either way. It never
 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, which Play restricts to listed use cases, and
 `scripts/check.sh` fails a release manifest that does. Decided by the owner on card
 `20261213bt7x` (#257).
-
-## 2026-12-11: Production is in Brazil only
-
-The first production release (1.0.1073) targets Brazil only. The app and the map are about Brazil,
-and keeping it there keeps the samples under the LGPD alone. Adding countries later is easy;
-removing them leaves installs behind. Play applies the same targeting to the unused open-testing
-track; the closed test keeps its own 178 countries. Decided by the owner in chat on 2026-12-11.
 
 ## 2026-12-06: The app takes two Testers Community suggestions
 
