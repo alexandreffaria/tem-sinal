@@ -2,7 +2,8 @@
 // the chosen carrier's label, cells with signal by how strong it is; below it, shows the overview
 // at the resolution that fits the zoom.
 // maplibregl and h3 are the globals of the scripts index.html loads.
-import { coarseShade, label, level, shade } from "./label.js";
+import { coarseShade, shade } from "./label.js";
+import { VERDICTS, carrierLines, carrierName, measuredWhen } from "./describe.js";
 import { TILE_ZOOM, overviewResolution, tilesInView } from "./tiles.js";
 import { tileLoader } from "./loader.js";
 
@@ -11,45 +12,6 @@ const BUCKET = "cellsignalmapper-a9da1.firebasestorage.app";
 const STORAGE = ["localhost", "127.0.0.1"].includes(location.hostname)
   ? location.origin
   : "https://firebasestorage.googleapis.com";
-
-/** Carrier names by PLMN (MCC 724, Brazil); any other code is shown as is. */
-const CARRIERS = {
-  "72402": "TIM", "72403": "TIM", "72404": "TIM",
-  "72405": "Claro",
-  "72406": "Vivo", "72410": "Vivo", "72411": "Vivo", "72423": "Vivo",
-  "72416": "Oi", "72424": "Oi", "72431": "Oi",
-  "72432": "Algar", "72433": "Algar", "72434": "Algar",
-};
-const carrierName = (plmn) => (CARRIERS[plmn] ? `${CARRIERS[plmn]} (${plmn})` : plmn);
-
-/** The words for a level, 0 to 4, in Portuguese and English. */
-const LEVEL_WORDS = [["muito fraco", "very weak"], ["fraco", "weak"], ["médio", "moderate"], ["bom", "good"], ["ótimo", "great"]];
-
-/** What each shade means, in Portuguese and English. */
-const SHADES = {
-  ...Object.fromEntries(LEVEL_WORDS.map(([pt, en], i) => [`signal-${i}`, `Sinal ${pt} · ${en[0].toUpperCase()}${en.slice(1)} signal`])),
-  "signal-unknown": "Sinal, força desconhecida · Signal, strength unknown",
-  emergency: "Só chamadas de emergência · Emergency calls only",
-  none: "Sem sinal · No signal",
-};
-
-/** The generation a network type is known by. */
-const GENERATIONS = { NR: "5G", LTE: "4G", WCDMA: "3G", GSM: "2G" };
-
-/** A strength in dBm with a minus sign. */
-const dbm = (n) => `${String(n).replace("-", "\u2212")} dBm`;
-
-/**
- * What a public cell with signal says of its strength, in two lines, as "4G, sinal bom · good
- * signal" and "−92 dBm (melhor · best −85 dBm)"; null when it has no level.
- */
-function strength(figures) {
-  const signalLevel = level(figures);
-  if (signalLevel === null) return null;
-  const [pt, en] = LEVEL_WORDS[signalLevel];
-  const tech = GENERATIONS[figures.tech] ?? figures.tech;
-  return [`${tech}, sinal ${pt} · ${en} signal`, `${dbm(figures.median)} (melhor · best ${dbm(figures.best)})`];
-}
 
 const css = getComputedStyle(document.documentElement);
 const colour = (name) => css.getPropertyValue(`--${name}`).trim();
@@ -169,46 +131,23 @@ async function load(map) {
   explain(map, view);
 }
 
-/**
- * A table of the cell's figures, one row per carrier with its shade's colour and meaning: a public
- * cell's three counts of readings and, with signal, its strength; or an overview cell's counts of
- * the public cells inside it by label.
- */
+/** The cell's carriers, one line each, best first, and when it was last measured. */
 function popup(cell) {
-  const isCoarse = overview.cells.has(cell.h3);
-  const el = (tag, text, className) => {
-    const node = document.createElement(tag);
-    if (text !== undefined) node.textContent = text;
-    if (className) node.className = className;
-    return node;
-  };
-  const table = el("table");
-  const head = table.createTHead().insertRow();
-  const headings = isCoarse
-    ? [["Operadora", "Carrier"], ["Sinal", "Signal"], ["Emergência", "Emergency"], ["Sem sinal", "No signal"]]
-    : [["Operadora", "Carrier"], ["Serviço", "Service"], ["Emergência", "Emergency"], ["Sem serviço", "No service"]];
-  for (const [pt, en] of headings) {
-    const th = el("th", pt);
-    th.append(el("br"), el("span", en, "en"));
-    head.append(th);
+  const root = document.createElement("div");
+  for (const line of carrierLines(cell, overview.cells.has(cell.h3))) {
+    const row = document.createElement("p");
+    const swatch = document.createElement("span");
+    swatch.className = "swatch";
+    swatch.style.background = colour(line.shade);
+    const name = document.createElement("strong");
+    name.textContent = line.name;
+    row.append(swatch, name, ` ${line.verdict}`);
+    root.append(row);
   }
-  const body = table.createTBody();
-  for (const plmn of Object.keys(cell.carriers).sort((a, b) => carrierName(a).localeCompare(carrierName(b)))) {
-    const counts = cell.carriers[plmn];
-    const which = isCoarse ? coarseShade(counts) : shade(counts);
-    const row = body.insertRow();
-    const name = el("th");
-    const swatch = el("span", undefined, "swatch");
-    swatch.style.background = colour(which);
-    const words = (!isCoarse && label(counts) === "signal" && strength(counts)) || [SHADES[which]];
-    name.append(swatch, ` ${carrierName(plmn)}`, ...words.flatMap((line) => [el("br"), el("span", line, "en")]));
-    row.append(name);
-    const numbers = isCoarse ? counts.slice(0, 3) : [counts.serviceN, counts.emergencyN, counts.noServiceN];
-    for (const n of numbers) row.append(el("td", String(n)));
-  }
-  const root = el("div");
-  if (isCoarse) root.append(el("p", "Pontos medidos nesta área · Measured spots in this area"));
-  root.append(table, el("p", `Última medição · Last seen: ${cell.lastSeen}`));
+  const when = document.createElement("p");
+  when.className = "when";
+  when.textContent = measuredWhen(cell.lastSeen, new Date());
+  root.append(when);
   return root;
 }
 
@@ -226,7 +165,7 @@ map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAc
 map.on("load", () => {
   map.addSource("cells", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   const byShade = ["match", ["get", "shade"],
-    ...Object.keys(SHADES).filter((name) => name !== "none").flatMap((name) => [name, colour(name)]), colour("none")];
+    ...Object.keys(VERDICTS).filter((name) => name !== "none").flatMap((name) => [name, colour(name)]), colour("none")];
   map.addLayer({ id: "cells-fill", type: "fill", source: "cells", paint: { "fill-color": byShade, "fill-opacity": 0.7 } });
   // A line keeps cells visible as dots at zooms where a 50 m hexagon is under a pixel.
   map.addLayer({
