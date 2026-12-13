@@ -5,6 +5,23 @@ Issue numbers here written before the move to tem-sinal are the archive's,
 
 Settled decisions, newest first. Each links the president card it came from (`decisions/`).
 
+## 2026-12-13: Towers outside Brazil come from OpenCelliD
+
+The owner wants towers worldwide (#277). Outside Brazil the map's towers come from OpenCelliD's
+full export (`cell_towers.csv.gz`, cells seen in the last 18 months), downloaded by the Pages
+workflow with the `OPENCELLID_TOKEN` secret, at most once a day (a token may download each file
+twice a day) and kept in the Actions cache. OpenCelliD's data is under CC BY-SA 4.0; the map
+credits "Torres: Anatel, OpenCelliD (CC BY-SA 4.0)". Its positions are estimated from crowd
+measurements, so `map/towers.js` groups an operator's cells into one site per H3 resolution-10
+hexagon (about 150 m across), at the hexagon's centre, with the generations seen there and no
+bands (OpenCelliD doesn't know them); each site says its source, and the popup says an
+OpenCelliD position is an estimate. Brazil's networks (MCC 724) are left out, so Brazil keeps
+Anatel's licensed sites only. Networks are named from Wikipedia's "Mobile network codes in ITU
+region" tables (brand, else operator), fetched as wikitext at build time; a network they don't
+list is shown as "Operadora <MCC>-<MNC>". If OpenCelliD's file can't be read, or the tower files
+would pass 900 MB (GitHub Pages publishes up to 1 GB), the build leaves OpenCelliD out with a
+warning and publishes Anatel's sites. No OpenCelliD or Wikipedia data is committed.
+
 ## 2026-12-13: Com Sinal is published everywhere but the EU, EEA, UK and Switzerland
 
 The first production release (1.0.1073, 2026-12-11) targeted Brazil only, under the LGPD alone.
