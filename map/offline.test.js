@@ -38,6 +38,18 @@ test("the network's answer is used, and a shell file is kept again", async () =>
   assert.equal(await caches.stores.get(SHELL_CACHE).get(`${PAGE}map.js`).text(), "new");
 });
 
+test("when keeping a shell file fails, the network's answer is still returned", async () => {
+  const caches = fakeCaches();
+  await (await caches.open(SHELL_CACHE)).put(`${PAGE}map.js`, new Response("old"));
+  const full = {
+    ...caches,
+    open: async (name) => ({ ...(await caches.open(name)), put: async () => { throw new DOMException("full", "QuotaExceededError"); } }),
+  };
+  const response = await respond(new Request(`${PAGE}map.js`), new Set([`${PAGE}map.js`]), full, answering("new"));
+  assert.equal(await response.text(), "new");
+  assert.equal(await caches.stores.get(SHELL_CACHE).get(`${PAGE}map.js`).text(), "old");
+});
+
 test("a file outside the shell is never kept without a tap", async () => {
   const caches = fakeCaches();
   await respond(new Request(`${PAGE}towers/85a8.json`), new Set(), caches, answering("[]"));
