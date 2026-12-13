@@ -403,8 +403,8 @@ towerIcon.src = "tower.svg";
 
 map.on("load", async () => {
   carrierName = carrierNamer(await carrierNames);
-  await towerIcon.decode();
-  map.addImage("tower", towerIcon, { pixelRatio: 2 });
+  // An icon that fails to load or decode leaves the towers undrawn; the measurements still show.
+  if (await towerIcon.decode().then(() => true, () => false)) map.addImage("tower", towerIcon, { pixelRatio: 2 });
   map.addSource("cells", {
     type: "geojson", data: { type: "FeatureCollection", features: [] }, attribution: 'Operadoras: ' +
       '<a href="https://en.wikipedia.org/wiki/Mobile_country_code">Wikipedia</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>)',
