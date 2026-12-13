@@ -325,7 +325,7 @@ export function geoTiff(path) {
   const fd = openSync(path, "r");
   const read = (offset, length) => {
     const bytes = Buffer.alloc(length);
-    readSync(fd, bytes, 0, length, offset);
+    if (readSync(fd, bytes, 0, length, offset) !== length) throw new Error(`${path}: ends before byte ${offset + length}`);
     return bytes;
   };
   const head = read(0, 8);
@@ -347,14 +347,23 @@ export function geoTiff(path) {
   if (one(258) !== 8 || one(277, 1) !== 1 || one(317, 1) !== 1 || ![1, 8].includes(compression) || !tags.has(322)) {
     throw new Error(`${path}: not tiles of one undeflated or deflated byte per pixel`);
   }
+  const missing = [256, 257, 323, 324, 325, 33550, 33922].filter((tag) => !tags.has(tag));
+  if (missing.length > 0) throw new Error(`${path}: no tag ${missing.join(", ")}`);
   const [width, height, tileWidth, tileHeight] = [one(256), one(257), one(322), one(323)];
   const [offsets, lengths] = [tags.get(324), tags.get(325)];
   const [scaleX, scaleY] = tags.get(33550);
   const [, , , left, top] = tags.get(33922);
   const across = Math.ceil(width / tileWidth);
+  const count = across * Math.ceil(height / tileHeight);
+  if (offsets.length !== count || lengths.length !== count) {
+    throw new Error(`${path}: ${count} tiles, but ${offsets.length} offsets and ${lengths.length} byte counts`);
+  }
   const tiles = new Map();
   return (lat, lng) => {
-    const row = Math.floor((top - lat) / scaleY);
+    // The south edge reads the last row, so a latitude on the line between two files reads the
+    // file north of it, which is the one named after that latitude.
+    const y = (top - lat) / scaleY;
+    const row = Math.abs(y - height) < 1e-6 ? height - 1 : Math.floor(y);
     const column = Math.floor((lng - left) / scaleX);
     if (row < 0 || row >= height || column < 0 || column >= width) throw new Error(`${path}: ${lat}, ${lng} is outside it`);
     const index = Math.floor(row / tileHeight) * across + Math.floor(column / tileWidth);
@@ -362,6 +371,9 @@ export function geoTiff(path) {
     if (tile === undefined) {
       const bytes = read(offsets[index], lengths[index]);
       tile = compression === 8 ? inflateSync(bytes) : bytes;
+      if (tile.length !== tileWidth * tileHeight) {
+        throw new Error(`${path}: tile ${index} is ${tile.length} bytes, not ${tileWidth * tileHeight}`);
+      }
       tiles.set(index, tile);
     }
     return tile[(row % tileHeight) * tileWidth + (column % tileWidth)];
