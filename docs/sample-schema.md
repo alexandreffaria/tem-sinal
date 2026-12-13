@@ -318,14 +318,14 @@ best and median strength, the network type, how many readings were in service, e
 and out of service, and the month last seen (see **Public cells**). Raw samples stay private; the places where a session's phone rested half an hour or more at its
 start or end are dropped before aggregation; every cell is published in the next daily run, however many installs back it.
 
-**Personal data.** A sample as a whole is personal data under LGPD art. 5 I: an exact position and
-time, linked by `installId` and `sessionId` to every other sample from the same person, is a trace
-of where they live and go. Pseudonymous ids are still personal data, since they link a person's
-samples. The fields that make it so are `fix` (position and both times), the sample's `timeMs` and
-`elapsedRealtimeMs`, every cell's `timestampMs`, `installId`, `sessionId`, and the cell identities
-(`ci`, `tac`, `pci` with `arfcn`), which locate a phone to a tower and a sector even without a fix.
-Carrier facts (`simPlmn`, `registeredPlmn`, `serviceState`, strengths) are not personal on their
-own but are part of the sample.
+**Personal data.** A sample as a whole is personal data under data protection laws generally (in
+Brazil, LGPD art. 5 I): an exact position and time, linked by `installId` and `sessionId` to every
+other sample from the same person, is a trace of where they live and go. Pseudonymous ids are still
+personal data, since they link a person's samples. The fields that make it so are `fix` (position
+and both times), the sample's `timeMs` and `elapsedRealtimeMs`, every cell's `timestampMs`,
+`installId`, `sessionId`, and the cell identities (`ci`, `tac`, `pci` with `arfcn`), which locate a
+phone to a tower and a sector even without a fix. Carrier facts (`simPlmn`, `registeredPlmn`,
+`serviceState`, strengths) are not personal on their own but are part of the sample.
 
 **Never read, so never leaves the phone:** IMEI, IMSI, ICCID, phone number, serial number, MAC,
 Android ID, Advertising ID, the subscription id, the SIM's display name, the user's accounts.
