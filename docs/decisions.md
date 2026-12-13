@@ -37,7 +37,13 @@ class is open land and costs nothing. Against measured cells, all within 5 km of
 says signal in every cell measured emergency-only (#332); the clutter loss brought its level, where both have LTE signal, from
 1.2 levels too high on average to within 0.1 of the measured one (#348), and taking the woodland
 loss from the depth of trees on the path left it 0.4 levels too high, 1.0 in tree cover, where the
-phone taken as deep in the trees had it 0.2 too low (#373). Each operator counts on the lowest band it licenses at a site, out to 30 km. It writes one
+phone taken as deep in the trees had it 0.2 too low (#373). No published γ for tropical forest
+near our bands fits equation (1), so Table 1's stays (#385): Tewari, Swarup and Roy's Indian
+rain-forest measurements from 50 to 800 MHz (IEEE Trans. Antennas Propag. 38(4), 1990) fit a
+lateral-wave model whose attenuation rate is not P.833's γ, Meng, Lee and Ng's in Singapore
+forest fit power laws of depth or log-distance loss (as their review, PIER B 17, 2009, gives
+them), and Silva, Siqueira and Castellanos's among tropical trees in Pará at 700 to 800 MHz
+(JMOe 17(1), 2018) fit log-distance loss with no γ. Each operator counts on the lowest band it licenses at a site, out to 30 km. It writes one
 file per map tile of the cells with an estimated level, never mixed with measured cells. It is
 still a guess: where the map shows it, it is off by default, labelled "estimativa", and drawn
 under measured cells. No elevation or land-cover data is committed.
