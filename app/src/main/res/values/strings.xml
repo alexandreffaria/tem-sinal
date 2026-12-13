@@ -9,8 +9,8 @@
         <item quantity="other">%d points stored · sent when online</item>
     </plurals>
 
-    <string name="getting_location">Getting Location…</string>
-    <string name="getting_signal_strength">Getting Signal Strength…</string>
+    <string name="getting_location">Getting location…</string>
+    <string name="getting_signal_strength">Getting signal strength…</string>
     <string name="recording_elapsed">Recording · %1$s</string>
     <string name="elapsed_minutes" translatable="false">%1$d min</string>
     <string name="elapsed_hours" translatable="false">%1$d h %2$02d min</string>
