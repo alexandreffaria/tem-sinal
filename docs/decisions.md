@@ -5,6 +5,16 @@ Issue numbers here written before the move to tem-sinal are the archive's,
 
 Settled decisions, newest first. Each links the president card it came from (`decisions/`).
 
+## 2026-12-13: The app asks for the battery exemption through the settings screen
+
+With the screen off on battery, logging only kept going once the phone exempted the app from
+battery optimization; the wake lock alone wasn't enough (the owner's test, #256). When logging
+starts without the exemption, the app explains why and offers to open the system's battery
+optimization list, where the person allows it; logging runs either way. It never declares
+`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, which Play restricts to listed use cases, and
+`scripts/check.sh` fails a release manifest that does. Decided by the owner on card
+`20261213bt7x` (#257).
+
 ## 2026-12-11: Production is in Brazil only
 
 The first production release (1.0.1073) targets Brazil only. The app and the map are about Brazil,

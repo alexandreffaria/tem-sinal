@@ -71,6 +71,11 @@ if grep -nE 'MockLocationReceiver|ACCESS_MOCK_LOCATION' "$release_manifest"; the
   echo "The release manifest names the debug-only mock location receiver or its permission."
   exit 1
 fi
+# Play restricts this permission; the app sends people to the settings screen instead.
+if grep -n 'REQUEST_IGNORE_BATTERY_OPTIMIZATIONS' "$release_manifest"; then
+  echo "The release manifest asks for REQUEST_IGNORE_BATTERY_OPTIMIZATIONS."
+  exit 1
+fi
 
 (cd functions && npm ci --engine-strict=false && npm run lint && npm run typecheck && npm test)
 
