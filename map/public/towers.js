@@ -1,6 +1,7 @@
-// The map's towers: Anatel's licensed sites (built by map/towers.js), shown for the chosen carrier.
+// The map's towers (built by map/towers.js): Anatel's licensed sites in Brazil and OpenCelliD's estimated
+// sites outside it, shown for the chosen carrier.
 
-/** The towers of [sites] where [carrier] (a name, as `carrierName` gives) has a licensed station. */
+/** The towers of [sites] where [carrier] (a name, as `carrierName` gives) has a station. */
 export function towerFeatures(sites, carrier) {
   const out = [];
   for (const site of sites) {

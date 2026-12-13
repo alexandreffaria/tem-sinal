@@ -1,6 +1,6 @@
 // The public map: from TILE_ZOOM on, fetches the published tiles in view and colours each cell by
 // the chosen carrier's label, cells with signal by how strong it is, and marks that carrier's
-// licensed towers; below it, shows the overview at the resolution that fits the zoom.
+// towers; below it, shows the overview at the resolution that fits the zoom.
 // maplibregl and h3 are the globals of the scripts index.html loads.
 import { coarseShade, shade } from "./label.js";
 import { VERDICTS, carrierLines, carrierName, measuredWhen } from "./describe.js";
@@ -34,7 +34,7 @@ const { tiles, cells, fetching, load: loadTiles } = tileLoader((tile) => fetchPu
 /** The overview, by resolution as its "tiles". */
 const overview = tileLoader((resolution) => fetchPublic(`overview/${resolution}.json`));
 
-/** Anatel's sites, published next to the page by the Pages workflow; a tile with none is a 404. */
+/** The tower sites, published next to the page by the Pages workflow; a tile with none is a 404. */
 const towers = tileLoader(async (tile) => {
   const response = await fetch(`towers/${tile}.json`);
   if (response.status === 404) return [];
@@ -151,7 +151,7 @@ async function load(map) {
   explain(map, view);
 }
 
-/** The operators licensed at [site], the chosen carrier first, and what a tower means. */
+/** The operators at [site], the chosen carrier first, and where the site comes from. */
 function towerPopup(site) {
   const root = document.createElement("div");
   for (const line of towerLines(site, carrierName(select.value))) {
@@ -163,7 +163,9 @@ function towerPopup(site) {
   }
   const note = document.createElement("p");
   note.className = "when";
-  note.textContent = "Torre licenciada pela Anatel. Não indica cobertura.";
+  note.textContent = site.source === "OpenCelliD"
+    ? "Posição estimada pelo OpenCelliD a partir de medições; pode estar a centenas de metros. Não indica cobertura."
+    : "Torre licenciada pela Anatel. Não indica cobertura.";
   root.append(note);
   return root;
 }
@@ -216,7 +218,8 @@ map.on("load", async () => {
     paint: { "line-color": byShade, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 3, 15, 1] },
   });
   map.addSource("towers", {
-    type: "geojson", data: { type: "FeatureCollection", features: [] }, attribution: "Torres: Anatel",
+    type: "geojson", data: { type: "FeatureCollection", features: [] }, attribution: 'Torres: Anatel, <a href="https://opencellid.org">OpenCelliD</a> ' +
+      '(<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>)',
   });
   map.addLayer({
     id: "towers", type: "symbol", source: "towers",
