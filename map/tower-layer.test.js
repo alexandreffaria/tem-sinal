@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { carrierChoices, siteKey, towerFeatures, towerLines } from "./public/towers.js";
+import { carrierChoice, carrierChoices, siteKey, towerFeatures, towerLines } from "./public/towers.js";
 
 // Made-up sites.
 const shared = {
@@ -36,4 +36,24 @@ test("a carrier with towers and no measured cells is a choice, by its name, and 
   ]);
   assert.deepEqual(towerFeatures([shared, timOnly], "Vivo").features.map((f) => f.properties.key), [siteKey(shared)]);
   assert.deepEqual(carrierChoices([], [timOnly], name), [["TIM", "TIM"]]);
+});
+
+test("the menu starts on a measured carrier, and on one with only towers when nothing is measured", () => {
+  const names = { 72405: "Claro" };
+  const name = (plmn) => names[plmn];
+  const choices = carrierChoices(["72405"], [timOnly], name);
+  assert.equal(carrierChoice(choices, new Set(["72405"]), null, false), "72405");
+  assert.equal(carrierChoice(carrierChoices([], [timOnly], name), new Set(), null, false), "TIM");
+  // A carrier with only towers shown before any cell loaded gives way to a measured one.
+  assert.equal(carrierChoice(choices, new Set(["72405"]), "TIM", false), "72405");
+  assert.equal(carrierChoice(choices, new Set(["72405"]), "TIM", true), "TIM");
+});
+
+test("a chosen carrier with only towers stays chosen once its cells are measured", () => {
+  const names = { 72405: "Claro", 72406: "Vivo" };
+  const name = (plmn) => names[plmn];
+  const plmns = new Set(["72405", "72406"]);
+  const choices = carrierChoices(plmns, [shared, timOnly], name);
+  assert.equal(carrierChoice(choices, plmns, "Vivo", true), "72406");
+  assert.equal(carrierChoice(choices, plmns, "72405", false), "72405");
 });

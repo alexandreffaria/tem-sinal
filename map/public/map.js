@@ -6,7 +6,7 @@ import { coarseShade, shade } from "./label.js";
 import { VERDICTS, carrierLines, carrierNamer, measuredWhen } from "./describe.js";
 import { OVERVIEW_RESOLUTIONS, TILE_RESOLUTION, TILE_ZOOM, overviewResolution, tilesInView } from "./tiles.js";
 import { tileLoader } from "./loader.js";
-import { carrierChoices, siteKey, towerFeatures, towerLines } from "./towers.js";
+import { carrierChoice, carrierChoices, siteKey, towerFeatures, towerLines } from "./towers.js";
 import { nearest, nearestLines } from "./nearest.js";
 import { GLYPH_RANGES, MAX_FILES, TILE_BYTES, saveArea, savedAreas, tileCount, tileRanges, tileUrls } from "./offline.js";
 
@@ -88,6 +88,9 @@ function setStatus(text) {
   status.textContent = text;
 }
 
+/** Whether the person has chosen a carrier from the menu. */
+let picked = false;
+
 function updateCarriers() {
   const seen = new Set();
   for (const cell of [...cells.values(), ...overview.cells.values()]) for (const plmn of Object.keys(cell.carriers)) seen.add(plmn);
@@ -95,7 +98,7 @@ function updateCarriers() {
   if (choices.length === 0) return;
   const current = select.disabled ? null : select.value;
   select.replaceChildren(...choices.map(([value, name]) => new Option(name, value)));
-  select.value = choices.some(([value]) => value === current) ? current : choices[0][0];
+  select.value = carrierChoice(choices, seen, current, picked);
   select.disabled = false;
 }
 
@@ -440,6 +443,7 @@ map.on("load", async () => {
     updateSave(map);
   });
   select.addEventListener("change", () => {
+    picked = true;
     render(map);
     explain(map, tilesShown(map));
   });
