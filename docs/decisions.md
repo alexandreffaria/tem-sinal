@@ -19,19 +19,25 @@ past the highest horizon, from an assumed 30 dBm per LTE reference signal, to An
 cells: ITU-R M.2292's macro rural site (30 dBm EIRP per reference signal, three sectors with the
 ITU-R F.1336 pattern tilted 3° down, the phone assumed 30° off the nearest sector's axis, -3 dBi
 phone antenna, 4 dB body loss), and a fade margin so the level holds in 90% of places, the share
-the map asks of measured readings: 1.28 times 3GPP TR 38.901's 8 dB rural shadow fading. There is
-no clutter loss: nothing for vegetation or buildings at the phone, for want of land-cover data per
-cell. Against measured cells, all within 5 km of a tower, it still said signal in every cell
-measured emergency-only (#332). Each operator counts on the lowest band it licenses at a site, out to 30 km. It writes one
+the map asks of measured readings: 1.28 times 3GPP TR 38.901's 8 dB rural shadow fading. A clutter
+loss at the phone comes from the land cover at the centre of its cell, read from ESA WorldCover
+2021 (v200, 10 m, 3° GeoTIFF tiles on the Registry of Open Data on AWS, `esa-worldcover`; CC BY 4.0,
+credited "ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed
+by ESA WorldCover consortium"): tree cover and mangroves cost ITU-R P.833's maximum woodland loss,
+A_m = 0.18·f^0.752 dB (f in MHz, measured among tropical trees in Rio de Janeiro; 25 dB at 700 MHz),
+the phone taken as deep in the trees; built-up land costs ITU-R P.2108's median terrestrial clutter
+loss (section 3.2, 18 to 23 dB at 700 MHz from 0.25 to 2 km); every other class is open land and
+costs nothing. Against measured cells, all within 5 km of a tower, it still says signal in every cell
+measured emergency-only (#332); the clutter loss brought its level, where both have LTE signal, from
+1.2 levels too high on average to within 0.1 of the measured one (#348). Each operator counts on the lowest band it licenses at a site, out to 30 km. It writes one
 file per map tile of the cells with an estimated level, never mixed with measured cells. It is
 still a guess: where the map shows it, it is off by default, labelled "estimativa", and drawn
-under measured cells. No elevation data is committed.
+under measured cells. No elevation or land-cover data is committed.
 
 Since measured cells near towers can't tell whether the estimate holds in the backcountry, the
 owner chose to keep the script but leave it off the map (card `20261213ce7v`, option
 `hold-layer`): the map layer (#271) and the published estimate files (#333) wait until enough
-cells are measured more than 5 km from a carrier's sites to compare against (#349). Land-cover
-clutter (#348) can still be added meanwhile.
+cells are measured more than 5 km from a carrier's sites to compare against (#349).
 
 ## 2026-12-13: Only a change to the app publishes a release
 

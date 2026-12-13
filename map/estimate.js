@@ -1,16 +1,17 @@
 // Estimates, offline, which of the map's cells each tower site's signal reaches over the terrain.
-// Reads the tower files `towers.js` writes and SRTM elevation tiles in the .hgt format (1 by 1
-// degree, 3601 by 3601 heights in metres, from AWS Terrain Tiles' "skadi" folder, gzipped or not),
-// and writes, for each map tile given, <tile>.json into the output folder: the cells where some
-// carrier is estimated to have signal, each with that carrier's estimated level, 1 to 4.
-//   node estimate.js public/towers <hgt folder> public/estimate <tile>...
+// Reads the tower files `towers.js` writes, SRTM elevation tiles in the .hgt format (1 by 1
+// degree, 3601 by 3601 heights in metres, from AWS Terrain Tiles' "skadi" folder, gzipped or not)
+// and ESA WorldCover land-cover tiles (3 by 3 degrees, 10 m, GeoTIFF), and writes, for each map
+// tile given, <tile>.json into the output folder: the cells where some carrier is estimated to
+// have signal, each with that carrier's estimated level, 1 to 4.
+//   node estimate.js public/towers <hgt folder> <worldcover folder> public/estimate <tile>...
 // An estimate is a guess from geometry and radio figures published for planning (ITU-R, 3GPP), not
 // fitted to what phones measured, and it is never mixed with what they measured.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, openSync, readFileSync, readSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, inflateSync } from "node:zlib";
 import * as h3 from "h3-js";
 import { LEVEL_THRESHOLDS } from "./public/label.js";
 
@@ -64,6 +65,40 @@ export const SHADOW_FADING_DB = 8;
  * percentile, times SHADOW_FADING_DB.
  */
 export const FADE_MARGIN_DB = 1.2816 * SHADOW_FADING_DB;
+
+/** The ESA WorldCover classes that cost a clutter loss at the phone; every other class is open land. */
+export const TREE_COVER = 10;
+export const BUILT_UP = 50;
+export const MANGROVES = 95;
+
+/**
+ * The most woodland adds to the loss of a phone inside it, A_m = A1·f^α with f in MHz: ITU-R P.833
+ * (section 2.1, equation (2)), from measurements among tropical trees in Rio de Janeiro. The phone
+ * is taken as deep in the woodland, where the excess loss of equation (1) reaches A_m.
+ */
+const WOODLAND_A1_DB = 0.18;
+const WOODLAND_ALPHA = 0.752;
+
+/**
+ * The median loss of a phone among buildings [d] metres from the site on [mhz]: ITU-R P.2108
+ * (section 3.2, equations (3a), (4a) and (5a)) at 50% of locations, as FADE_MARGIN_DB covers the
+ * spread. The distance is held between the model's shortest path, 0.25 km, and 2 km, where equation
+ * (6) caps the loss, and the frequency at the model's lowest, 0.5 GHz, or above.
+ */
+function builtUpDb(d, mhz) {
+  const ghz = Math.max(0.5, mhz / 1000);
+  const km = Math.min(2, Math.max(0.25, d / 1000));
+  const long = -2 * Math.log10(10 ** (-5 * Math.log10(ghz) - 12.5) + 10 ** -16.5);
+  const short = 32.98 + 23.9 * Math.log10(km) + 3 * Math.log10(ghz);
+  return -5 * Math.log10(10 ** (-0.2 * long) + 10 ** (-0.2 * short));
+}
+
+/** The clutter loss in dB of a phone on land of WorldCover class [cover], [d] metres from the site on [mhz]. */
+export function clutterDb(cover, d, mhz) {
+  if (cover === TREE_COVER || cover === MANGROVES) return WOODLAND_A1_DB * mhz ** WOODLAND_ALPHA;
+  if (cover === BUILT_UP) return builtUpDb(d, mhz);
+  return 0;
+}
 
 /** The sector pattern's parameters for IMT base stations, from ITU-R M.2292 (Table 2). */
 const KP = 0.7;
@@ -177,16 +212,17 @@ export function diffractionDb(v) {
 /**
  * The reference signal strength in dBm estimated to hold in RELIABLE_SHARE of places at [d] metres
  * on [mhz], [elevation] degrees above the antenna (as `sectorGainDb` takes it), behind an
- * obstruction as `terrain` gives it: the EIRP, the sector's gain toward the phone and the phone's
- * gain, less free-space loss or plane-earth loss past the distance where that is greater, the
- * diffraction loss of the one obstruction, the body loss and the fade margin.
+ * obstruction as `terrain` gives it, on land of WorldCover class [cover]: the EIRP, the sector's
+ * gain toward the phone and the phone's gain, less free-space loss or plane-earth loss past the
+ * distance where that is greater, the diffraction loss of the one obstruction, the clutter loss,
+ * the body loss and the fade margin.
  */
-export function strengthDbm(d, mhz, obstruction, elevation) {
+export function strengthDbm(d, mhz, obstruction, elevation, cover) {
   const freeSpace = 20 * Math.log10(d) + 20 * Math.log10(mhz) - 27.55;
   const planeEarth = 40 * Math.log10(d) - 20 * Math.log10(ANTENNA_M * PHONE_M);
   const v = obstruction / Math.sqrt(299.792458 / mhz);
   return EIRP_DBM + sectorGainDb(elevation) + PHONE_GAIN_DBI - Math.max(freeSpace, planeEarth) - diffractionDb(v) -
-    BODY_LOSS_DB - FADE_MARGIN_DB;
+    clutterDb(cover, d, mhz) - BODY_LOSS_DB - FADE_MARGIN_DB;
 }
 
 /** The Android level, 0 to 4, of an LTE reference signal of [dbm]. */
@@ -198,15 +234,19 @@ export function levelOf(dbm) {
 
 /**
  * The estimated cells of map tile [tile] from [sites] (as `towers.js` writes them) over
- * [elevation]: each cell where some operator reaches level 1 or more, with each such operator's
+ * [elevation] (lat, lng to metres) and [cover] (lat, lng to a WorldCover class): each cell where some operator reaches level 1 or more, with each such operator's
  * best level from any site. An operator is estimated on the lowest band it licenses at a site,
  * the one that reaches farthest; one with no band listed is left out.
  */
-export function estimate(tile, sites, elevation) {
+export function estimate(tile, sites, elevation, cover) {
   const cells = h3.cellToChildren(tile, CELL_RESOLUTION);
   const lats = new Float64Array(cells.length);
   const lngs = new Float64Array(cells.length);
-  cells.forEach((cell, i) => ([lats[i], lngs[i]] = h3.cellToLatLng(cell)));
+  const covers = new Uint8Array(cells.length);
+  cells.forEach((cell, i) => {
+    [lats[i], lngs[i]] = h3.cellToLatLng(cell);
+    covers[i] = cover(lats[i], lngs[i]);
+  });
   const [lat0, lng0] = h3.cellToLatLng(tile);
   const tileRadius = Math.max(...h3.cellToBoundary(tile).map(([lat, lng]) => Math.hypot(...offset(lat0, lng0, lat, lng))));
   // The best level so far of each operator in each cell. Nearer sites go first, so a farther site
@@ -232,12 +272,12 @@ export function estimate(tile, sites, elevation) {
       const y = (lats[i] - site.lat) * METRES_PER_DEGREE;
       const d = Math.max(STEP_M, Math.hypot(x, y));
       // Along the main beam and unobstructed is the best a site can do.
-      if (operators.every(({ mhz, best }) => levelOf(strengthDbm(d, mhz, -Infinity, -TILT_DEG)) <= best[i])) continue;
+      if (operators.every(({ mhz, best }) => levelOf(strengthDbm(d, mhz, -Infinity, -TILT_DEG, covers[i])) <= best[i])) continue;
       const obstruction = obstructionAt(x, y);
       if (obstruction === undefined) continue;
       const rise = elevation(lats[i], lngs[i]) + PHONE_M - antenna - (d * d) / (2 * EFFECTIVE_RADIUS_M);
       const angle = (Math.atan2(rise, d) * 180) / Math.PI;
-      for (const { mhz, best } of operators) best[i] = Math.max(best[i], levelOf(strengthDbm(d, mhz, obstruction, angle)));
+      for (const { mhz, best } of operators) best[i] = Math.max(best[i], levelOf(strengthDbm(d, mhz, obstruction, angle, covers[i])));
     }
   }
   const out = [];
@@ -275,6 +315,76 @@ function hgtElevation(folder) {
   };
 }
 
+/**
+ * The class of the pixel at lat, lng in the GeoTIFF at [path]: one byte per pixel, in tiles
+ * deflated or not, on a grid of degrees, as ESA WorldCover writes it. Tiles are read as needed.
+ */
+export function geoTiff(path) {
+  const fd = openSync(path, "r");
+  const read = (offset, length) => {
+    const bytes = Buffer.alloc(length);
+    readSync(fd, bytes, 0, length, offset);
+    return bytes;
+  };
+  const head = read(0, 8);
+  if (head.toString("latin1", 0, 4) !== "II*\0") throw new Error(`${path}: not a little-endian TIFF`);
+  const ifd = head.readUInt32LE(4);
+  const entries = read(ifd + 2, 12 * read(ifd, 2).readUInt16LE(0));
+  // Each tag's values, from the SHORT (3), LONG (4) and DOUBLE (12) tags; the others aren't needed.
+  const tags = new Map();
+  for (let at = 0; at < entries.length; at += 12) {
+    const size = { 3: 2, 4: 4, 12: 8 }[entries.readUInt16LE(at + 2)];
+    if (size === undefined) continue;
+    const n = entries.readUInt32LE(at + 4);
+    const bytes = n * size <= 4 ? entries.subarray(at + 8, at + 12) : read(entries.readUInt32LE(at + 8), n * size);
+    tags.set(entries.readUInt16LE(at), Array.from({ length: n }, (_, k) =>
+      size === 2 ? bytes.readUInt16LE(2 * k) : size === 4 ? bytes.readUInt32LE(4 * k) : bytes.readDoubleLE(8 * k)));
+  }
+  const one = (tag, otherwise) => (tags.get(tag) ?? [otherwise])[0];
+  const compression = one(259, 1);
+  if (one(258) !== 8 || one(277, 1) !== 1 || one(317, 1) !== 1 || ![1, 8].includes(compression) || !tags.has(322)) {
+    throw new Error(`${path}: not tiles of one undeflated or deflated byte per pixel`);
+  }
+  const [width, height, tileWidth, tileHeight] = [one(256), one(257), one(322), one(323)];
+  const [offsets, lengths] = [tags.get(324), tags.get(325)];
+  const [scaleX, scaleY] = tags.get(33550);
+  const [, , , left, top] = tags.get(33922);
+  const across = Math.ceil(width / tileWidth);
+  const tiles = new Map();
+  return (lat, lng) => {
+    const row = Math.floor((top - lat) / scaleY);
+    const column = Math.floor((lng - left) / scaleX);
+    if (row < 0 || row >= height || column < 0 || column >= width) throw new Error(`${path}: ${lat}, ${lng} is outside it`);
+    const index = Math.floor(row / tileHeight) * across + Math.floor(column / tileWidth);
+    let tile = tiles.get(index);
+    if (tile === undefined) {
+      const bytes = read(offsets[index], lengths[index]);
+      tile = compression === 8 ? inflateSync(bytes) : bytes;
+      tiles.set(index, tile);
+    }
+    return tile[(row % tileHeight) * tileWidth + (column % tileWidth)];
+  };
+}
+
+/** Land cover from the ESA WorldCover 2021 tiles in [folder], named after their south-west corner, loaded as needed. */
+function worldCover(folder) {
+  const files = new Map();
+  return (lat, lng) => {
+    const south = Math.floor(lat / 3) * 3;
+    const west = Math.floor(lng / 3) * 3;
+    let file = files.get(south * 1000 + west);
+    if (file === undefined) {
+      const name = `ESA_WorldCover_10m_2021_v200_${south < 0 ? "S" : "N"}${String(Math.abs(south)).padStart(2, "0")}` +
+        `${west < 0 ? "W" : "E"}${String(Math.abs(west)).padStart(3, "0")}_Map.tif`;
+      const path = join(folder, name);
+      if (!existsSync(path)) throw new Error(`no land cover for ${name}: fetch https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/${name}`);
+      file = geoTiff(path);
+      files.set(south * 1000 + west, file);
+    }
+    return file(lat, lng);
+  };
+}
+
 /** The sites in the tower files of [folder] that are near enough to [tile] to reach it. */
 function sitesAround(folder, tile) {
   return h3.gridDisk(tile, 3).flatMap((near) => {
@@ -283,13 +393,14 @@ function sitesAround(folder, tile) {
   });
 }
 
-async function main(towers, hgt, out, ...tiles) {
+async function main(towers, hgt, worldcover, out, ...tiles) {
   const elevation = hgtElevation(hgt);
+  const cover = worldCover(worldcover);
   await mkdir(out, { recursive: true });
   for (const tile of tiles) {
     const started = Date.now();
     const sites = sitesAround(towers, tile);
-    const json = JSON.stringify(estimate(tile, sites, elevation));
+    const json = JSON.stringify(estimate(tile, sites, elevation, cover));
     await writeFile(join(out, `${tile}.json`), json);
     console.log(`${tile}: ${sites.length} sites read, ${Buffer.byteLength(json)} bytes, ${Math.round((Date.now() - started) / 1000)} s`);
   }

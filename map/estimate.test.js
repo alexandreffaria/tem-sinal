@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { deflateSync } from "node:zlib";
 import * as h3 from "h3-js";
 import {
-  BODY_LOSS_DB, EIRP_DBM, FADE_MARGIN_DB, PHONE_GAIN_DBI, SHADOW_FADING_DB, estimate, sectorGainDb, strengthDbm,
+  BODY_LOSS_DB, BUILT_UP, EIRP_DBM, FADE_MARGIN_DB, MANGROVES, PHONE_GAIN_DBI, SHADOW_FADING_DB, TREE_COVER, clutterDb,
+  estimate, geoTiff, sectorGainDb, strengthDbm,
 } from "./estimate.js";
 import { RELIABLE_SHARE } from "./public/label.js";
 import { TILE_RESOLUTION } from "./public/tiles.js";
@@ -22,7 +27,8 @@ const SITES = [{ lat: LAT, lng: LNG, source: "Anatel", operators: [
   { name: "Made-up", generations: ["2G"], bands: [] },
 ] }];
 
-const cells = new Map(estimate(TILE, SITES, ridge).map((cell) => [cell.h3, cell.carriers]));
+const GRASSLAND = 30;
+const cells = new Map(estimate(TILE, SITES, ridge, () => GRASSLAND).map((cell) => [cell.h3, cell.carriers]));
 const at = (lng) => cells.get(h3.latLngToCell(LAT, lng, 11));
 
 test("the valley behind the ridge gets no estimated signal", () => {
@@ -65,6 +71,74 @@ test("the fade margin is what a normal spread of SHADOW_FADING_DB exceeds in 10%
 test("the strength 1 km away in the open counts every loss once", () => {
   const freeSpace = 20 * Math.log10(1000) + 20 * Math.log10(700) - 27.55;
   const expected = EIRP_DBM + sectorGainDb(-3) + PHONE_GAIN_DBI - freeSpace - BODY_LOSS_DB - FADE_MARGIN_DB;
-  assert.ok(Math.abs(strengthDbm(1000, 700, -Infinity, -3) - expected) < 1e-9);
+  assert.ok(Math.abs(strengthDbm(1000, 700, -Infinity, -3, GRASSLAND) - expected) < 1e-9);
   assert.ok(Math.abs(expected - -79.16) < 0.01);
+});
+
+test("woodland costs ITU-R P.833's A_m for tropical trees, and open land nothing", () => {
+  assert.ok(Math.abs(clutterDb(TREE_COVER, 1000, 700) - 0.18 * 700 ** 0.752) < 1e-9);
+  assert.ok(Math.abs(clutterDb(TREE_COVER, 1000, 700) - 24.8) < 0.1);
+  assert.equal(clutterDb(MANGROVES, 5000, 850), clutterDb(TREE_COVER, 1000, 850));
+  for (const open of [20, 30, 40, 60, 80, 90]) assert.equal(clutterDb(open, 1000, 700), 0);
+});
+
+test("buildings cost ITU-R P.2108's median terrestrial clutter loss, capped at 2 km", () => {
+  // Equations (3a), (4a) and (5a) at 700 MHz and 2 km, worked by hand: Ll = 23.45, Ls = 39.71.
+  assert.ok(Math.abs(clutterDb(BUILT_UP, 2000, 700) - 23.45) < 0.01);
+  assert.equal(clutterDb(BUILT_UP, 20_000, 700), clutterDb(BUILT_UP, 2000, 700));
+  assert.equal(clutterDb(BUILT_UP, 30, 700), clutterDb(BUILT_UP, 250, 700));
+  assert.ok(clutterDb(BUILT_UP, 250, 700) < clutterDb(BUILT_UP, 1000, 700));
+  assert.equal(clutterDb(BUILT_UP, 2000, 450), clutterDb(BUILT_UP, 2000, 500));
+});
+
+test("a phone in a forest gets less signal than one in the open the same distance away", () => {
+  // A made-up forest covering everything south of the tower; the ridge is to the east.
+  const north = (metres) => h3.latLngToCell(LAT + metres / ((6_371_000 * Math.PI) / 180), LNG, 11);
+  const forest = new Map(estimate(TILE, SITES, ridge, (lat) => (lat < LAT ? TREE_COVER : GRASSLAND))
+    .map((cell) => [cell.h3, cell.carriers.Vivo]));
+  assert.equal(forest.get(north(3000)), cells.get(north(3000)).Vivo);
+  assert.ok((forest.get(north(-3000)) ?? 0) < cells.get(north(-3000)).Vivo);
+});
+
+test("the land cover is read from a tiled, deflated GeoTIFF of one byte per pixel", () => {
+  // A made-up 4 by 4 grid of 1-degree pixels from 20° S, 10° W, in four tiles of 2 by 2, each
+  // pixel's class ten times its row plus its column; the values that don't fit in a tag follow it.
+  const tiles = [0, 1, 2, 3].map((t) => deflateSync(Buffer.from([0, 1, 2, 3].map((p) =>
+    (2 * Math.floor(t / 2) + Math.floor(p / 2)) * 10 + 2 * (t % 2) + (p % 2)))));
+  const tags = [[256, 3, [4]], [257, 3, [4]], [258, 3, [8]], [259, 3, [8]], [277, 3, [1]], [322, 3, [2]],
+    [323, 3, [2]], [324, 4, []], [325, 4, tiles.map((tile) => tile.length)], [33550, 12, [1, 1, 0]],
+    [33922, 12, [0, 0, 0, -10, -16, 0]]];
+  const ifd = Buffer.alloc(2 + 12 * tags.length + 4);
+  let end = 8 + ifd.length;
+  tags[7][2] = tiles.map((tile) => (end += tile.length) - tile.length);
+  const after = [...tiles];
+  ifd.writeUInt16LE(tags.length, 0);
+  tags.forEach(([tag, type, values], i) => {
+    const size = { 3: 2, 4: 4, 12: 8 }[type];
+    const bytes = Buffer.alloc(values.length * size);
+    values.forEach((value, k) => (size === 2 ? bytes.writeUInt16LE(value, 2 * k)
+      : size === 4 ? bytes.writeUInt32LE(value, 4 * k) : bytes.writeDoubleLE(value, 8 * k)));
+    ifd.writeUInt16LE(tag, 2 + 12 * i);
+    ifd.writeUInt16LE(type, 4 + 12 * i);
+    ifd.writeUInt32LE(values.length, 6 + 12 * i);
+    if (bytes.length <= 4) bytes.copy(ifd, 10 + 12 * i);
+    else {
+      ifd.writeUInt32LE(end, 10 + 12 * i);
+      after.push(bytes);
+      end += bytes.length;
+    }
+  });
+  const folder = mkdtempSync(join(tmpdir(), "estimate-"));
+  try {
+    const path = join(folder, "cover.tif");
+    writeFileSync(path, Buffer.concat([Buffer.from([0x49, 0x49, 42, 0, 8, 0, 0, 0]), ifd, ...after]));
+    const cover = geoTiff(path);
+    assert.equal(cover(-16.5, -9.5), 0);
+    assert.equal(cover(-16.5, -6.5), 3);
+    assert.equal(cover(-18.5, -8.5), 21);
+    assert.equal(cover(-19.5, -6.5), 33);
+    assert.throws(() => cover(-20.5, -9.5));
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
 });
