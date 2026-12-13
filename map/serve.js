@@ -9,7 +9,7 @@ import { extname, join } from "node:path";
 const here = import.meta.dirname;
 const fixtures = process.env.FIXTURES ?? join(here, "fixtures");
 const PUBLIC = "/v0/b/cellsignalmapper-a9da1.firebasestorage.app/o/";
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml" };
 
 function fileFor(pathname) {
   if (pathname.startsWith(PUBLIC)) {
@@ -19,7 +19,7 @@ function fileFor(pathname) {
   const tower = /^\/towers\/([0-9a-f]+)\.json$/.exec(pathname);
   if (tower) return join(fixtures, "towers", `${tower[1]}.json`);
   const name = pathname === "/" ? "index.html" : pathname.slice(1);
-  return /^[\w-]+\.(html|js)$/.test(name) ? join(here, "public", name) : null;
+  return /^[\w-]+\.(html|js|svg)$/.test(name) ? join(here, "public", name) : null;
 }
 
 const port = Number(process.env.PORT ?? 8080);

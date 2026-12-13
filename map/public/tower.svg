@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="28" height="35" viewBox="-2 -2 28 35">
+  <!-- A licensed tower: a lattice mast with radio waves, dark on a white outline so it reads on any map. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#fff" stroke-width="5">
+      <path d="M12 9 7 30M12 9l5 21M8.5 24h7M9.8 18.5h4.4M7 30 14.7 21M17 30 9.3 21"/>
+      <path d="M7.5 3.5a6 6 0 0 0 0 8M16.5 3.5a6 6 0 0 1 0 8M4.5 1a10 10 0 0 0 0 13M19.5 1a10 10 0 0 1 0 13"/>
+      <circle cx="12" cy="7.5" r="2"/>
+    </g>
+    <g stroke="#1a1a1a" stroke-width="2">
+      <path d="M12 9 7 30M12 9l5 21M8.5 24h7M9.8 18.5h4.4M7 30 14.7 21M17 30 9.3 21"/>
+      <path d="M7.5 3.5a6 6 0 0 0 0 8M16.5 3.5a6 6 0 0 1 0 8M4.5 1a10 10 0 0 0 0 13M19.5 1a10 10 0 0 1 0 13"/>
+    </g>
+    <circle cx="12" cy="7.5" r="2" fill="#1a1a1a"/>
+  </g>
+</svg>
