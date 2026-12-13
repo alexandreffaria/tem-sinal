@@ -167,13 +167,20 @@ const way = (here, found, shade) => [
   { type: "Feature", properties: { colour: colour(shade) }, geometry: { type: "Point", coordinates: [found.lng, found.lat] } },
 ];
 
-/** Room around fitted bounds that keeps them clear of the panel: beside it on a wide screen, below it on a phone. */
+/**
+ * Room around fitted bounds that keeps them clear of the panel, beside it or below it, whichever
+ * leaves more of the map. Where that is less than 100 px across, a small margin all round, and
+ * the panel covers part of the way.
+ */
 function clearOfPanel() {
   const panel = document.querySelector(".panel").getBoundingClientRect();
-  const room = { top: 60, right: 60, bottom: 60, left: 60 };
-  if (panel.right < window.innerWidth / 2) room.left = panel.right + 40;
-  else room.top = panel.bottom + 40;
-  return room;
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const room = { top: 40, right: 40, bottom: 40, left: 40 };
+  if ((width - panel.right) * height > width * (height - panel.bottom)) room.left = panel.right + 20;
+  else room.top = panel.bottom + 20;
+  const fits = width - room.left - room.right >= 100 && height - room.top - room.bottom >= 100;
+  return fits ? room : 30;
 }
 
 /**
@@ -200,7 +207,14 @@ async function showNearest(map) {
     map.getSource("nearest").setData({ type: "FeatureCollection", features: ways });
     const bounds = new maplibregl.LngLatBounds([here.lng, here.lat], [here.lng, here.lat]);
     for (const { geometry } of ways) if (geometry.type === "Point") bounds.extend(geometry.coordinates);
-    map.fitBounds(bounds, { padding: clearOfPanel(), maxZoom: 15 });
+    // Below TILE_ZOOM the map shows the overview instead of the cells the way leads to. The way
+    // stays within about a tile of here, which fits in view at TILE_ZOOM on a phone.
+    const fit = { padding: clearOfPanel(), maxZoom: 15, animate: false };
+    if (map.cameraForBounds(bounds, fit)?.zoom >= TILE_ZOOM) map.fitBounds(bounds, fit);
+    else map.jumpTo({ center: bounds.getCenter(), zoom: TILE_ZOOM });
+    // The tiles loaded above made this the loader's latest load, so a load already running
+    // reports nothing; load again, which draws them and sets the status, moved or not.
+    load(map);
   } catch {
     nearestResult.textContent = "Não foi possível saber sua posição. · Couldn't get your position.";
   } finally {
