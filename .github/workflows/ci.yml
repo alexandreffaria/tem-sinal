@@ -36,8 +36,34 @@ jobs:
           node-version-file: functions/package.json
 
       # A push to main has no base ref; diffing main against itself finds no added files.
+      #
+      # Stall watcher (issue #377): some runs went silent for exactly 975 s before Gradle's first
+      # task, which looks like a connection without a timeout. When the check prints nothing for
+      # 120 s, the watcher prints the TCP sockets (`ss -tnpo`) and a thread dump of every JVM once
+      # a minute, so the next stall names the blocked thread and its peer. Neither prints the
+      # environment, and this job holds no secrets. Remove it once a dump names the cause.
+      # The step exits with the check's status.
       - name: Checks
-        run: scripts/check.sh "origin/${{ github.base_ref || 'main' }}"
+        shell: bash
+        run: |
+          log=$(mktemp)
+          (
+            while sleep 60; do
+              [ $(( $(date +%s) - $(stat -c %Y "$log") )) -ge 120 ] || continue
+              echo "::group::No output for 120 s or more: sockets and JVM threads at $(date -u +%T)"
+              ss -tnpo || true
+              for pid in $(pgrep -x java); do
+                echo "--- jcmd $pid Thread.print"
+                "$JAVA_HOME/bin/jcmd" "$pid" Thread.print || true
+              done
+              echo "::endgroup::"
+            done
+          ) &
+          watcher=$!
+          status=0
+          scripts/check.sh "origin/${{ github.base_ref || 'main' }}" 2>&1 | tee "$log" || status=$?
+          kill "$watcher" $(pgrep -P "$watcher") 2>/dev/null || true
+          exit "$status"
 
       - name: Upload reports
         if: always()
